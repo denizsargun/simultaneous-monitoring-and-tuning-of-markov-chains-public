@@ -133,8 +133,8 @@ step's states, matrices, weights and belief), CSV summaries and a plot.
 
 `data/` holds aggregate transition matrices for Stage IV NSCLC, fitted to the AACR
 Project GENIE Biopharma Collaborative (BPC) NSCLC v2.0 registry. The files contain
-**only fitted matrices and labels**: no patient records, identifiers, dates, counts or
-free text.
+**only fitted matrices and labels**: no patient records, identifiers, dates, transition
+counts or free text.
 
 | File | Cohorts (stratification) |
 |---|---|
@@ -142,9 +142,11 @@ free text.
 | `T_additive_complete_nsclc_pdl1_high.pkl` | PD-L1 `High` (≥50%) vs `Low` (<50%), tested patients only |
 | `T_additive_complete_nsclc_pdl1_pos.pkl` | PD-L1 `Positive` (≥1%) vs `Negative` (<1%), tested patients only |
 | `T_additive_complete_nsclc_targ_pdl1_age65.pkl` | the four `targ_pdl1` cohorts, each split at age 65 (`<cohort> \| <65`, `<cohort> \| >=65`), estimated with empirical-Bayes Dirichlet partial pooling across the two age groups |
+| `T_additive_complete_nsclc_targ_pdl1_three_levels_age65.pkl` | `Targetable+`, and driver-negative patients by PD-L1 `0` (<1%), `1-49`, `50+` and `Unknown`, each split at age 65 at diagnosis (`<group> \| <65`, `<group> \| >=65`); a (cohort, action) with no observed transitions from one of the live states has no entry |
+| `T_additive_complete_nsclc_targ_pdl1_three_levels_age65_wo_12_outliers.pkl` | the same cohorts, refitted without 12 patients given as outliers; they fall in four cohorts, and the two `Unknown` ones are the only ones whose matrices differ |
 
-`sample_configs/` use the `targ_pdl1` file. The web app offers all four:
-`docs/data/matrices.json` holds them as JSON (rounded to 6 decimals), and
+`sample_configs/` use the `targ_pdl1` file. The web app's *Transition matrices* selector
+offers all six: `docs/data/matrices.json` holds them as JSON (rounded to 6 decimals), and
 `docs/app.html` inlines the same numbers.
 
 Each pkl is a list of dicts, one per (cohort, action):
@@ -157,7 +159,7 @@ Each pkl is a list of dicts, one per (cohort, action):
 | `T` | 3×3 additive weekly effect of the action (zero for `None`) |
 | `states`, `states_short` | `Progress`, `Disease Control`, `Death` (`PD`, `DC`, `D`); `Death` is absorbing |
 | `simulation_interval_days` | 7 (one step = one week) |
-| `stratification_mode` | `targ_pdl1`, `pdl1_high` or `pdl1_pos` (`targ_pdl1` in the age-split file) |
+| `stratification_mode` | `targ_pdl1`, `pdl1_high`, `pdl1_pos` or `targ_pdl1_three_levels_age65` (`targ_pdl1` in `T_additive_complete_nsclc_targ_pdl1_age65.pkl`) |
 
 Inspect a file with `python3 peek_pkl.py data/<file>.pkl`. Only load pickles you
 trust; `data/SHA256SUMS` lists the published checksums.
@@ -169,14 +171,19 @@ action, `T` was fitted by maximum likelihood so that `(P_0 + T)^k` matches the
 transitions observed while the action was active, with `k` the average observation
 interval in weeks.
 
-**Caveats.** Some (cohort, action) cells rest on few observed transitions, the age-split ones fewer still, and
-entries of `P_0 + T` below zero are clipped. For example, `Chemo+VEGF` in
+**Caveats.** Some (cohort, action) cells rest on few observed transitions, the age-split ones fewer still (in
+`targ_pdl1_three_levels_age65`, fitted without pooling, down to 8 per (cohort, action), and one row of `T`
+on a single transition). A patient whose PD-L1 is recorded only as positive or negative is counted as <1%,
+which is to be fixed; this shapes `Negative`, `Low`, `T-/PDL1-Low` and above all PD-L1 `0`, mostly made up
+of such patients. A patient whose first pathology report records no PD-L1 is counted as `Unknown` even if a
+later report has the result, also to be fixed; most `Unknown` patients were in fact never tested, but a third
+of them have a result the fit does not use. Entries of `P_0 + T` below zero are clipped. For example, `Chemo+VEGF` in
 `T-/PDL1-High` has zero weekly probability of `Death`.
 
 ## Web app
 
 A client-side port of the simulator runs in the browser on the same matrices, with a
-selector for the four data sets and a tab that compares (cohort, tuning policy, initial state) cases.
+selector for the six data sets and a tab that compares (cohort, tuning policy, initial state) cases.
 It runs entirely in the visitor's browser; GitHub
 Pages only serves the files. By default it measures the state every step and its agent
 knows the true cohort, so it shows the effect of the tuning policy alone. ⚙ Settings adds

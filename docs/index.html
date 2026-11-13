@@ -125,7 +125,8 @@
       <div class="group">
         <h2>Data</h2>
         <div class="field"><label>Transition matrices</label>
-          <select id="dataSel" disabled><option>T_additive_complete_nsclc_targ_pdl1 · real</option></select></div>
+          <select id="dataSel" disabled><option>T_additive_complete_nsclc_targ_pdl1 · real</option></select>
+          <p class="note" id="dataNote"></p></div>
         <div class="field"><label>States <span class="hint">· absorbing = Death</span></label>
           <select disabled id="statesSel"><option>—</option></select></div>
       </div>
@@ -946,12 +947,12 @@ function run() {
    Cases compared (third tab)
    ============================================================ */
 const CASE_SLOTS = 8;     // one categorical color per case, --c1 … --c8
-let CASES = [];           // { dataset, cohort, sel, drug, cadence, slot }
+let CASES = [];           // { dataset, cohort, sel, drug, cadence, init, slot }
 let CASES_LAST = null;    // last cases run; the theme toggle redraws it
 let CASES_RUNNING = false;
 const MODELS = {};        // built models by data set key; a case keeps the data set it was added on
 const modelFor = (key) => (MODELS[key] ??= buildModel(DATASETS[key]));
-const caseLabel = (c) => `${c.cohort} · ${c.sel === "given_constant" ? c.drug : c.sel} · cadence ${c.cadence} · from ${c.init}`;
+const caseLabel = (c) => `${DATASETS[c.dataset].short_label} · ${c.cohort} · ${c.sel === "given_constant" ? c.drug : c.sel} · cadence ${c.cadence} · from ${c.init}`;
 const caseKey = (c) => [c.dataset, c.cohort, c.sel, c.sel === "given_constant" ? c.drug : "", c.cadence, c.init].join("|");
 // what the shown results depend on: the shared sidebar fields (decay only with decaying α), ⚙ Settings
 // and each case with its color
@@ -1055,17 +1056,22 @@ function populateSelectors() {
   $("drugSel").value = MODEL.basisLabels.includes("Chemo") ? "Chemo" : $("drugSel").options[0]?.value; // Chemo is fitted for every cohort
 }
 
-function rebuildModel() {
-  MATRICES = DATASETS[$("dataSel").value]; MODEL = modelFor($("dataSel").value);
+// keepSelections: the data sets share cohorts, states and treatments, so keep the choices the new one offers
+function rebuildModel(keepSelections) {
+  const keptIds = ["cohortSel", "initSel", "drugSel", "caseCohortSel", "caseDrugSel", "caseInitSel"], kept = keptIds.map((id) => $(id).value);
+  const key = $("dataSel").value;
+  MATRICES = DATASETS[key]; MODEL = modelFor(key);
+  $("dataNote").textContent = MATRICES.note;
   populateDesired();
   populateSelectors();
   populateCaseForm();
+  if (keepSelections) keptIds.forEach((id, i) => { if ([...$(id).options].some((o) => o.value === kept[i])) $(id).value = kept[i]; });
 }
 
 function attachListeners() {
   const rerun = () => run();
   ["cohortSel", "initSel", "stepsInp", "runsInp", "selSel", "drugSel", "cadInp", "alphaTypeSel", "alphaMeanInp", "alphaDecayInp"].forEach((id) => $(id).addEventListener("change", rerun));
-  $("dataSel").addEventListener("change", () => { rebuildModel(); run(); });
+  $("dataSel").addEventListener("change", () => { rebuildModel(true); run(); });
   $("settingsDlg").addEventListener("change", () => { syncSettingsForm(); run(); refreshCaseStatus(); });
   $("cadInp").addEventListener("input", () => { $("cadEcho").textContent = $("cadInp").value; });
   $("selSel").addEventListener("change", () => { $("drugWrap").style.display = $("selSel").value === "given_constant" ? "" : "none"; });
@@ -1095,7 +1101,7 @@ function boot(J) {
     $("dataSel").disabled = false;
     $("dataSel").value = J.default_dataset;
     attachListeners();
-    rebuildModel();
+    rebuildModel(true);
     syncSettingsForm();
     renderCaseList();
     run();

@@ -8,21 +8,38 @@ matrices. No backend, no build step, no dependencies.
 ```
 docs/
 ├── index.html          # the app: UI + the entire simulation engine (vanilla JS + SVG)
-├── app.html            # self-contained variant (four data sets inlined, dataset selector, explicit Run button); opens from disk
+├── app.html            # self-contained variant (six data sets inlined, dataset selector, explicit Run button); opens from disk
 ├── data/
-│   └── matrices.json    # four real fitted data sets exported from the .pkls (data only)
+│   └── matrices.json    # six real fitted data sets exported from the .pkls (data only)
 └── README.md            # this file
 ```
 
 ## How it works (data → engine → charts)
 
-1. **Data.** `data/matrices.json` holds four NSCLC data sets, chosen with the *Transition
-   matrices* selector: one per stratification (`targ_pdl1`, `pdl1_high`, `pdl1_pos`) and
-   `targ_pdl1_age65`, the four `targ_pdl1` cohorts each split at age 65. Each holds the real per-cohort baseline `P_0` and additive treatment shifts
-   `T` (the same numbers the Python pipeline consumes), plus state labels and the 7-day
-   step unit. It is exported from the fitted pickles — see
+1. **Data.** `data/matrices.json` holds six NSCLC data sets, chosen with the *Transition
+   matrices* selector; the note under the selector describes the selected one. Each holds
+   the real per-cohort baseline `P_0` and additive treatment shifts `T` (the same numbers
+   the Python pipeline consumes), plus state labels and the 7-day step unit. They are
+   exported from the fitted pickles — see
    [Regenerating the data](#regenerating-the-data). Browsers can't read a Python
    `.pkl`, so the numbers are shipped as JSON.
+
+   | Data set | Cohorts |
+   |---|---|
+   | `targ_pdl1` | targetable driver, then PD-L1 ≥50% / <50% / unknown for the rest (4) |
+   | `pdl1_high` | PD-L1 ≥50% vs <50%, tested patients only (2) |
+   | `pdl1_pos` | PD-L1 ≥1% vs <1%, tested patients only (2) |
+   | `targ_pdl1_age65` | the `targ_pdl1` cohorts split at age 65, with partial pooling across the age groups (8) |
+   | `targ_pdl1_three_levels_age65` | targetable driver, then PD-L1 `0` (<1%) / `1-49` / `50+` / `Unknown`, each split at age 65 at diagnosis, no pooling (10) |
+   | `targ_pdl1_three_levels_age65_wo_12_outliers` | the same, refitted without 12 patients given as outliers (10) |
+
+   Two caveats carry into every PD-L1 split, both to be fixed: a patient whose PD-L1 is
+   recorded only as positive or negative is counted as <1%, which is most of the PD-L1
+   `0` cohorts; and a patient whose first pathology report records no PD-L1 is counted as
+   `Unknown` even if a later report has the result. In the last two data sets a cohort
+   can also rest on few transitions, down to 8 per (cohort, action); where a cohort has
+   no transitions at all from one of the live states under an action, that action is not
+   fitted for it and the app says so instead of simulating it.
 
 2. **Engine.** On load, `index.html` fetches the JSON and, for the selected data set,
    reconstructs the model exactly as the Python runner does: effective treatment matrices
@@ -43,8 +60,9 @@ docs/
    - the **agent** blends its internal model and updates its Bayesian **belief** over
      `(cohort, state)`.
 
-3. **Layout.** The sidebar follows the tab. *Data*, *Simulation* (horizon and Monte Carlo
-   runs) and *Treatment blend (α)* apply to every tab. *Patient* and *Tuning policy* drive
+3. **Layout.** The sidebar follows the tab. *Data*, *Simulation* (horizon and Monte
+   Carlo runs) and *Treatment blend (α)* apply to every tab; a compared case keeps the
+   data set it was added on, and its label names it. *Patient* and *Tuning policy* drive
    the first two tabs; on *Cases compared* they give way to the case builder. **⚙ Settings**
    in the top bar holds the rest, for every tab: the random seed (new on every run by
    default, or fixed), the monitoring policy (algorithm, entropy threshold, the
@@ -136,29 +154,48 @@ The site publishes at
 
 ## Regenerating the data
 
-`docs/data/matrices.json` is derived from the four pickles in `data/` at the repository
-root. To refresh it, run from the repository root:
+`docs/data/matrices.json` is derived from the pickles in `data/` at the repository
+root.
+To refresh it, run from the repository root:
 
 ```bash
 python3 - <<'PY'
 import pickle, json, numpy as np
 from collections import OrderedDict
 TABLES='data'
-LABELS={'targ_pdl1':'Targetable × PD-L1 · 4 cohorts','pdl1_high':'PD-L1 High / Low',
-        'pdl1_pos':'PD-L1 Positive / Negative',
-        'targ_pdl1_age65':'Targetable × PD-L1 × age <65 / ≥65 · 8 cohorts'}
-datasets=OrderedDict()
-for key,label in LABELS.items():
-    SRC=f'{TABLES}/T_additive_complete_nsclc_{key}.pkl'
-    R=pickle.load(open(SRC,'rb'))
+PIPELINE_TABLES='data'
+# (pkl name, selector label, case label, sidebar note) per data set; the pkls in
+# PIPELINE_KEYS come from PIPELINE_TABLES, the rest from TABLES
+PIPELINE_KEYS=['targ_pdl1_three_levels_age65','targ_pdl1_three_levels_age65_wo_12_outliers']
+DATA_SETS=OrderedDict([
+ ('targ_pdl1',('Targetable × PD-L1 · 4 cohorts','T×PDL1',
+   'Targetable driver, then PD-L1 ≥50% / <50% / unknown for the rest.')),
+ ('pdl1_high',('PD-L1 High / Low','PDL1 H/L',
+   'PD-L1 ≥50% vs <50%, PD-L1-tested patients only.')),
+ ('pdl1_pos',('PD-L1 Positive / Negative','PDL1 +/−',
+   'PD-L1 ≥1% vs <1%, PD-L1-tested patients only.')),
+ ('targ_pdl1_age65',('Targetable × PD-L1 × age <65 / ≥65 · 8 cohorts','T×PDL1×age',
+   'The four cohorts above, each split at age 65, with partial pooling across the age groups.')),
+ ('targ_pdl1_three_levels_age65',('Targetable × PD-L1 0 / 1–49 / 50+ × age <65 / ≥65 · 10 cohorts','T×PDL1₃×age',
+   'Targetable driver, then PD-L1 0 / 1–49% / 50+ / unknown, each split at age 65. No pooling, so the smaller cohorts rest on few transitions.')),
+ ('targ_pdl1_three_levels_age65_wo_12_outliers',('Targetable × PD-L1 0 / 1–49 / 50+ × age <65 / ≥65, without 12 outliers · 10 cohorts','T×PDL1₃×age −12',
+   'As above, refitted without 12 patients given as outliers; 9 of them have transitions, all in the two PD-L1-unknown cohorts, which are the only ones that differ.')),
+])
+def cohorts_of(R):
     cohorts=OrderedDict()
     for e in R:
         c=e['category']
         cohorts.setdefault(c,{'name':c,'P0':np.asarray(e['P_0']).round(6).tolist(),'treatments':{}})
         if e['action'] not in ('Unknown','None'):
             cohorts[c]['treatments'][e['action']]=np.asarray(e['T']).round(6).tolist()
-    datasets[key]={'label':label,'source':SRC,'states':list(R[0]['states']),
-                   'states_short':list(R[0]['states_short']),
+    return cohorts
+datasets=OrderedDict()
+for key,(label,short_label,note) in DATA_SETS.items():
+    SRC=f'{PIPELINE_TABLES if key in PIPELINE_KEYS else TABLES}/T_additive_complete_nsclc_{key}.pkl'
+    R=pickle.load(open(SRC,'rb'))
+    cohorts=cohorts_of(R)
+    datasets[key]={'label':label,'short_label':short_label,'note':note,'source':SRC,
+                   'states':list(R[0]['states']),'states_short':list(R[0]['states_short']),
                    'interval_days':int(R[0]['simulation_interval_days']),
                    'death_index':len(R[0]['states'])-1,'cohort_order':list(cohorts),'cohorts':cohorts}
 json.dump({'default_dataset':'targ_pdl1','datasets':datasets},
@@ -166,7 +203,7 @@ json.dump({'default_dataset':'targ_pdl1','datasets':datasets},
 PY
 ```
 
-`app.html` inlines the same four data sets in its `DATASETS` constant, without the
+`app.html` inlines the same six data sets in its `DATASETS` constant, without the
 `source` field and with `label` last; update it to match.
 
 Only the derived transition probabilities are baked into the page.
