@@ -75,17 +75,24 @@ docs/
    metrics* sub-tab shows the belief over the states, its entropy with the measurements,
    and the cohort belief. *Multi-patient averages* simulates the Monte Carlo runs, every
    patient starting in Progress, and shows tiles for mean and median survival and mean PFS
-   and two time-to-reach CDFs: overall survival (weeks to Death) and progression-free
+   and two time-to-reach charts: overall survival (weeks to Death) and progression-free
    survival (weeks to the first Progress after Disease Control or to Death, whichever
    comes first). Its *Additional metrics* sub-tab has tiles for measurement frequency,
    tracking error, control error, JSD to Desired Distribution, tuning switches and overall
    cost. *Cases compared* runs up to eight (true category, tuning policy, initial state)
    cases with the sidebar's horizon, runs and α and the Settings, all on the same random
    seeds, and shows a table of their mean, P5, P50 and P95 survival and PFS times and the
-   two CDFs overlaid.
-   Every CDF marks P5, P50 and P95 under its x-axis: the first week at which the
-   empirical CDF reaches 5%, 50% and 95%. A percentile not reached within the horizon is
-   listed under the chart as not reached, and as "≥ horizon" in the tiles and the table.
+   two charts with the cases overlaid.
+   Each of the four time-to-reach charts has a **Kaplan–Meier | CDF** toggle and opens on
+   the Kaplan–Meier curve. A run without the event is censored at the horizon, after every
+   event time, so the Kaplan–Meier (product-limit) curve is exactly 1 − the empirical CDF:
+   it starts at 1, steps down at each event, and stays level at the horizon with a
+   censoring tick, where the CDF closes at 1.
+   Every chart marks P5, P50 and P95 under its x-axis: the first week at which 5%, 50% and
+   95% of the runs have had the event (the CDF reaches that share, the Kaplan–Meier curve
+   falls to 95%, 50% and 5%), the same weeks on both curves. A percentile not reached
+   within the horizon is listed under the chart as not reached, and as "≥ horizon" in the
+   tiles and the table.
    Everything is inline SVG.
 
 ### Faithful port map
@@ -126,7 +133,7 @@ cadence gate match the Python code. The rest differs in these ways:
 - **Start state:** multi-patient averages start every patient in Progress; the single
   patient run starts in the selected initial state, and each compared case in its own.
   Python uses `environment.initial_state` for every run.
-- **Progression-free survival CDF:** browser only. Python's `time_to_reach` regex has no
+- **Progression-free survival chart:** browser only. Python's `time_to_reach` regex has no
   exact equivalent; its PFS pattern excludes patients who die before Disease Control.
 - **Initial belief:** uniform over states in the browser; a random Dirichlet draw per
   category in Python.

@@ -92,6 +92,7 @@
   .subtabs{display:flex;gap:6px;margin:-4px 0 12px;}
   .subtab{font:inherit;font-size:12px;font-weight:600;color:var(--text-2);background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:4px 12px;cursor:pointer;}
   .subtab:hover{color:var(--text);} .subtab.active{background:var(--accent);color:#fff;border-color:transparent;}
+  .curve-toggle{margin-left:auto;display:inline-flex;gap:4px;} .curve-toggle .subtab{font-size:11px;padding:2px 9px;}
   .row2 .btn{width:100%;}
   dialog.settings{width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow-y:auto;padding:0;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-1);color:var(--text);box-shadow:var(--shadow);}
   dialog.settings::backdrop{background:rgba(0,0,0,.35);}
@@ -219,8 +220,8 @@
         <div id="paneMultiMain">
         <section class="metrics" id="metrics"></section>
         <section class="panels">
-          <div class="panel wide"><h3>Time-to-reach — overall survival</h3><p class="sub">Empirical CDF of weeks to Death across all patients, each starting in Progress; P5, P50 and P95 marked under the axis.</p><div id="c-cdf"></div></div>
-          <div class="panel wide"><h3>Time-to-reach — progression-free survival</h3><p class="sub">Empirical CDF of weeks to the first Progress after Disease Control or to Death, whichever comes first, across all patients, each starting in Progress; P5, P50 and P95 marked under the axis.</p><div id="c-pfs"></div></div>
+          <div class="panel wide"><h3>Time-to-reach — overall survival<span class="curve-toggle" role="group" aria-label="Curve" data-host="c-os"><button class="subtab active" data-curve="km" aria-pressed="true">Kaplan–Meier</button><button class="subtab" data-curve="cdf" aria-pressed="false">CDF</button></span></h3><p class="sub" id="c-os-sub" data-cdf="Empirical CDF of weeks to Death across all patients, each starting in Progress; P5, P50 and P95 marked under the axis." data-km="Kaplan–Meier curve: the share of patients still alive at each week, each starting in Progress. A patient alive at the horizon is censored there (tick at the end), so the curve is 1 − CDF; P5, P50 and P95 marked under the axis.">Kaplan–Meier curve: the share of patients still alive at each week, each starting in Progress. A patient alive at the horizon is censored there (tick at the end), so the curve is 1 − CDF; P5, P50 and P95 marked under the axis.</p><div id="c-os"></div></div>
+          <div class="panel wide"><h3>Time-to-reach — progression-free survival<span class="curve-toggle" role="group" aria-label="Curve" data-host="c-pfs"><button class="subtab active" data-curve="km" aria-pressed="true">Kaplan–Meier</button><button class="subtab" data-curve="cdf" aria-pressed="false">CDF</button></span></h3><p class="sub" id="c-pfs-sub" data-cdf="Empirical CDF of weeks to the first Progress after Disease Control or to Death, whichever comes first, across all patients, each starting in Progress; P5, P50 and P95 marked under the axis." data-km="Kaplan–Meier curve: the share of patients still progression-free (no Progress after Disease Control, no Death) at each week, each starting in Progress. A patient with neither by the horizon is censored there (tick at the end), so the curve is 1 − CDF; P5, P50 and P95 marked under the axis.">Kaplan–Meier curve: the share of patients still progression-free (no Progress after Disease Control, no Death) at each week, each starting in Progress. A patient with neither by the horizon is censored there (tick at the end), so the curve is 1 − CDF; P5, P50 and P95 marked under the axis.</p><div id="c-pfs"></div></div>
         </section>
         </div>
         <div id="paneMultiMore" hidden>
@@ -239,8 +240,8 @@
         </section>
         <section class="panels" id="caseResults" hidden style="margin-top:12px">
           <div class="panel wide"><h3>Averages by case</h3><p class="sub">Weeks, over the Monte Carlo runs. A percentile of ≥ horizon is not reached within the horizon; a mean marked ≥ counts the runs without the event as the horizon, so the true mean is at least that.</p><div style="overflow-x:auto"><table class="cases" id="caseTable"></table></div></div>
-          <div class="panel wide"><h3>Time-to-reach — overall survival</h3><p class="sub">Empirical CDF of weeks to Death for each case; P5, P50 and P95 marked under the axis.</p><div class="legend" id="caseLegendCdf"></div><div id="c-case-cdf"></div></div>
-          <div class="panel wide"><h3>Time-to-reach — progression-free survival</h3><p class="sub">Empirical CDF of weeks to the first Progress after Disease Control or to Death, whichever comes first, for each case; P5, P50 and P95 marked under the axis.</p><div class="legend" id="caseLegendPfs"></div><div id="c-case-pfs"></div></div>
+          <div class="panel wide"><h3>Time-to-reach — overall survival<span class="curve-toggle" role="group" aria-label="Curve" data-host="c-case-os"><button class="subtab active" data-curve="km" aria-pressed="true">Kaplan–Meier</button><button class="subtab" data-curve="cdf" aria-pressed="false">CDF</button></span></h3><p class="sub" id="c-case-os-sub" data-cdf="Empirical CDF of weeks to Death for each case; P5, P50 and P95 marked under the axis." data-km="Kaplan–Meier curve for each case: the share of its patients still alive at each week. A patient alive at the horizon is censored there (tick at the end), so each curve is 1 − CDF; P5, P50 and P95 marked under the axis.">Kaplan–Meier curve for each case: the share of its patients still alive at each week. A patient alive at the horizon is censored there (tick at the end), so each curve is 1 − CDF; P5, P50 and P95 marked under the axis.</p><div class="legend" id="caseLegendOs"></div><div id="c-case-os"></div></div>
+          <div class="panel wide"><h3>Time-to-reach — progression-free survival<span class="curve-toggle" role="group" aria-label="Curve" data-host="c-case-pfs"><button class="subtab active" data-curve="km" aria-pressed="true">Kaplan–Meier</button><button class="subtab" data-curve="cdf" aria-pressed="false">CDF</button></span></h3><p class="sub" id="c-case-pfs-sub" data-cdf="Empirical CDF of weeks to the first Progress after Disease Control or to Death, whichever comes first, for each case; P5, P50 and P95 marked under the axis." data-km="Kaplan–Meier curve for each case: the share of its patients still progression-free (no Progress after Disease Control, no Death) at each week. A patient with neither by the horizon is censored there (tick at the end), so each curve is 1 − CDF; P5, P50 and P95 marked under the axis.">Kaplan–Meier curve for each case: the share of its patients still progression-free (no Progress after Disease Control, no Death) at each week. A patient with neither by the horizon is censored there (tick at the end), so each curve is 1 − CDF; P5, P50 and P95 marked under the axis.</p><div class="legend" id="caseLegendPfs"></div><div id="c-case-pfs"></div></div>
         </section>
       </div>
       <p class="footnote" id="foot">Real client-side simulation — the environment, belief filter, agent policies and metrics run in your browser on the fitted NSCLC matrices in <code>data/matrices.json</code>. By default the agent measures the state every step and knows the true cohort; ⚙ Settings changes that. See <code>docs/README.md</code>.</p>
@@ -693,13 +694,36 @@ function drawEntropy(rec, cfg) {
   rec.meas.forEach((m, i) => { if (m) { const x = xOf(i), y = yOf(rec.entropy[i], 0, max); el("path", { d: `M${x},${y - 7} l4,7 l-8,0 Z`, fill: g }, svg); } });
   overlay(svg, (step, cx, cy) => showTip(`<div class="tt-h">step ${step}</div><div class="tt-r"><span class="sw" style="background:${cssVar("--accent")}"></span>entropy <b>${rec.entropy[step].toFixed(2)}</b></div><div class="tt-r"><span class="sw" style="background:${g}"></span>${rec.meas[step] ? "measured" : "no measurement"}</div>`, cx, cy));
 }
-function drawCDF(hostId, series, steps) {
-  // Empirical CDFs of event times, one step line per series: [{ name, color, times }], times sorted,
-  // censored runs at the horizon. Each series' P5, P50 and P95 get a dot on the curve and a tick under
+// ---------- time-to-reach curve: empirical CDF or Kaplan–Meier ----------
+// Each time-to-reach panel has a toggle. Every run without the event is censored at the horizon, after
+// every event time, so the Kaplan–Meier (product-limit) estimate is exactly 1 − CDF; unlike the CDF,
+// which closes at 1 on the horizon, it stays level there, with a censoring tick.
+const CURVE_KINDS = ["km", "cdf"];
+const CURVE_KIND_BY_HOST = { "c-os": "km", "c-pfs": "km", "c-case-os": "km", "c-case-pfs": "km" }; // the page opens on Kaplan–Meier curves
+const LAST_CURVES = {}; // hostId -> [series, steps] last drawn, so a toggle redraws without a re-run
+function curveKind(hostId) {
+  if (!(hostId in CURVE_KIND_BY_HOST)) throw new Error(`Chart "${hostId}" has no curve toggle.`);
+  return CURVE_KIND_BY_HOST[hostId];
+}
+function setCurveKind(hostId, kind) {
+  curveKind(hostId);
+  if (!CURVE_KINDS.includes(kind)) throw new Error(`Unknown curve kind "${kind}"; expected one of ${JSON.stringify(CURVE_KINDS)}.`);
+  CURVE_KIND_BY_HOST[hostId] = kind;
+  document.querySelectorAll(`.curve-toggle[data-host="${hostId}"] button`).forEach((b) => { const on = b.dataset.curve === kind; b.classList.toggle("active", on); b.setAttribute("aria-pressed", on); });
+  const sub = $(`${hostId}-sub`); sub.textContent = sub.dataset[kind];
+  if (LAST_CURVES[hostId]) drawTimeToReach(hostId, ...LAST_CURVES[hostId]);
+}
+function drawTimeToReach(hostId, series, steps) {
+  // Event-time curves, one step line per series: [{ name, color, times }], times sorted, censored runs
+  // at the horizon; the empirical CDF or the Kaplan–Meier curve, by the panel's toggle (curveKind).
+  // Each series' P5, P50 and P95 get a dot on the curve and a tick under
   // the axis; their labels take the first free row (at most 3), and those that don't fit stay in the
   // tooltip and the table.
   const w = 720, ml = 34, mr = 14, mt = 10, ph = 168, pw = w - ml - mr, rowH = 13, maxRows = 3, single = series.length === 1;
   const xo = (t) => ml + (t / steps) * pw, yo = (f) => mt + (1 - f) * ph;
+  // f is the share of runs that reached the event: the CDF plots it, Kaplan–Meier the share not yet reached
+  const km = curveKind(hostId) === "km", yc = (f) => yo(km ? 1 - f : f);
+  LAST_CURVES[hostId] = [series, steps];
   const marks = [], rowEnds = [], key = single ? 0 : 8; // labels of two or more series carry a dot in the series color
   series.forEach((s) => PERCENTILES.forEach((pct) => { const t = quantile(s.times, pct); if (t < steps) marks.push({ s, pct, t, x: xo(t), text: single ? `P${pct} = ${t}` : `P${pct}` }); }));
   marks.sort((a, b) => a.x - b.x).forEach((m) => {
@@ -727,16 +751,17 @@ function drawCDF(hostId, series, steps) {
   [0, .25, .5, .75, 1].map((f) => Math.round(f * steps)).forEach((t) => { const x = xo(t); el("line", { class: "gridline", x1: x, y1: mt, x2: x, y2: mt + ph }, svg); const g = el("g", { class: "tick" }, svg); el("text", { x, y: mt + ph + 16, "text-anchor": "middle" }, g).textContent = t; });
   el("line", { class: "axisline", x1: ml, y1: mt + ph, x2: ml + pw, y2: mt + ph }, svg);
   for (const s of series) {
-    const n = s.times.length;
-    let line = `M${xo(0)},${yo(0)}`;
-    s.times.forEach((ti, k) => { line += `L${xo(ti)},${yo(k / n)}L${xo(ti)},${yo((k + 1) / n)}`; });
-    line += `L${xo(steps)},${yo(1)}`;
+    const n = s.times.length, events = km ? s.times.filter((ti) => ti < steps) : s.times; // Kaplan–Meier: censored runs don't step
+    let line = `M${xo(0)},${yc(0)}`;
+    events.forEach((ti, k) => { line += `L${xo(ti)},${yc(k / n)}L${xo(ti)},${yc((k + 1) / n)}`; });
+    line += `L${xo(steps)},${yc(km ? events.length / n : 1)}`;
     el("path", { d: line, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+    if (km && events.length < n) { const y = yc(events.length / n); el("line", { x1: xo(steps), y1: y - 5, x2: xo(steps), y2: y + 5, stroke: s.color, "stroke-width": 2 }, svg); } // censoring tick
   }
   // percentile marks: dot on the curve, tick under the axis, label in its row (a leader crosses the week numbers)
   const surface = cssVar("--surface-1");
   for (const m of marks) {
-    el("circle", { cx: m.x, cy: yo(m.pct / 100), r: 4, fill: m.s.color, stroke: surface, "stroke-width": 2 }, svg);
+    el("circle", { cx: m.x, cy: yc(m.pct / 100), r: 4, fill: m.s.color, stroke: surface, "stroke-width": 2 }, svg);
     el("line", { x1: m.x, y1: mt + ph, x2: m.x, y2: mt + ph + 6, stroke: m.s.color, "stroke-width": 2, "stroke-linecap": "round" }, svg);
     if (m.row === undefined) continue;
     const ly = band + m.row * rowH + 9;
@@ -767,7 +792,7 @@ function drawCDF(hostId, series, steps) {
     const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width * w;
     const t = Math.max(0, Math.min(steps - 1, Math.round((px - ml) / pw * steps))), x = xo(t);
     cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("opacity", 1);
-    showTip(`<div class="tt-h">week ${t} · reached</div>` + series.map((s) => tipRow(s, `<b>${Math.floor(100 * s.times.filter((ti) => ti <= t).length / s.times.length)}%</b>${single ? "" : " " + esc(s.name)}`)).join(""), ev.clientX, ev.clientY);
+    showTip(`<div class="tt-h">week ${t} · ${km ? "not yet reached" : "reached"}</div>` + series.map((s) => tipRow(s, `<b>${Math.floor(100 * s.times.filter((ti) => (km ? ti > t : ti <= t)).length / s.times.length)}%</b>${single ? "" : " " + esc(s.name)}`)).join(""), ev.clientX, ev.clientY);
   });
   plot.addEventListener("mouseleave", () => { cross.setAttribute("opacity", 0); hideTip(); });
 }
@@ -902,8 +927,8 @@ function draw({ R, single, cfg }) {
   // multi-patient averages tab (every patient starts in Progress)
   drawMetrics(R, cfg);
   drawMoreMetrics(R);
-  drawCDF("c-cdf", [{ name: "All patients", color: cssVar("--accent"), times: R.survivals }], cfg.steps);
-  drawCDF("c-pfs", [{ name: "All patients", color: cssVar("--c3"), times: R.progressionTimes }], cfg.steps);
+  drawTimeToReach("c-os", [{ name: "All patients", color: cssVar("--accent"), times: R.survivals }], cfg.steps);
+  drawTimeToReach("c-pfs", [{ name: "All patients", color: cssVar("--c3"), times: R.progressionTimes }], cfg.steps);
 }
 function showTab(name) {
   // name = "Single" | "Multi" | "Cases"
@@ -1037,10 +1062,10 @@ function drawCases() {
     + results.map(({ c, R }) => `<tr><td><span class="linekey" style="background:var(--c${c.slot})"></span>${esc(caseLabel(c))}</td><td>${fmtMean(R.survivals, steps)}</td><td>${pcts(R.survivals)}</td><td>${fmtMean(R.progressionTimes, steps)}</td><td>${pcts(R.progressionTimes)}</td></tr>`).join("") + "</tbody>";
   // a legend for two or more cases (a single case is named by the table)
   const legend = results.length > 1 ? results.map(({ c }) => `<span class="item"><span class="linekey" style="background:var(--c${c.slot})"></span>${esc(caseLabel(c))}</span>`).join("") : "";
-  $("caseLegendCdf").innerHTML = legend; $("caseLegendPfs").innerHTML = legend;
+  $("caseLegendOs").innerHTML = legend; $("caseLegendPfs").innerHTML = legend;
   const seriesOf = (pick) => results.map(({ c, R }) => ({ name: caseLabel(c), color: cssVar(`--c${c.slot}`), times: pick(R) }));
-  drawCDF("c-case-cdf", seriesOf((R) => R.survivals), steps);
-  drawCDF("c-case-pfs", seriesOf((R) => R.progressionTimes), steps);
+  drawTimeToReach("c-case-os", seriesOf((R) => R.survivals), steps);
+  drawTimeToReach("c-case-pfs", seriesOf((R) => R.progressionTimes), steps);
 }
 
 function populateSelectors() {
@@ -1084,6 +1109,7 @@ function attachListeners() {
   $("tabSingle").addEventListener("click", () => showTab("Single"));
   $("tabMulti").addEventListener("click", () => showTab("Multi"));
   $("tabCases").addEventListener("click", () => showTab("Cases"));
+  document.querySelectorAll(".curve-toggle").forEach((group) => group.addEventListener("click", (e) => { const kind = e.target.dataset.curve; if (kind !== undefined) setCurveKind(group.dataset.host, kind); }));
   $("caseSelSel").addEventListener("change", () => { $("caseDrugWrap").style.display = $("caseSelSel").value === "given_constant" ? "" : "none"; });
   $("caseAddBtn").addEventListener("click", addCase);
   $("caseRunBtn").addEventListener("click", runCases);
