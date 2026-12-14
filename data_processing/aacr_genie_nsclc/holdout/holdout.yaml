@@ -1,0 +1,34 @@
+# Holdout validation of the NSCLC matrices
+# Run from the repository root, after the pipeline:
+#   python3 -m data_processing.aacr_genie_nsclc.holdout.run_holdout data_processing/aacr_genie_nsclc/holdout/holdout.yaml
+#
+# Per Tenet 3 every key is required and unknown keys raise. Per Tenet 6 a
+# validation directory inside this repository that git does not ignore raises:
+# the split assignment is patient-level.
+
+# The raw and work directories are read from the pipeline's YAML
+pipeline_config: "data_processing/aacr_genie_nsclc/pipeline.yaml"
+
+# The split assignment (splits/) and every later holdout output
+validation_directory: "private/aacr_genie_nsclc/holdout"
+
+# The assignment was drawn once, on 2026-10-30, by draw_splits with the splits
+# section below; any other file, or any change below, raises. It is never redrawn.
+# Institution folds were dropped on 2026-12-13: the parameters stored with the
+# draw still list them, and run_holdout ignores that entry.
+assignment_sha256: "ade466a661d0a74b9de737e4a31c1f3ec0c4e00efde55a58b3896e463f1fc324"
+
+splits:
+  # Any of: category, first_line_action_group, overall_survival_status. The
+  # lockbox and the patient folds are dealt within the strata.
+  strata: [category, first_line_action_group, overall_survival_status]
+  lockbox:
+    # Patients are dealt into this many equal parts; part 0 is the lockbox
+    # (5 parts: 20% of the patients)
+    number_of_parts: 5
+    seed: 20261030
+  patient_folds:
+    # The development patients (all but the lockbox) in this many test folds
+    number_of_folds: 5
+    # One fold assignment per seed
+    seeds: [0]

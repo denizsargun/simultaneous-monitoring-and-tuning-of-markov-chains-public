@@ -1,0 +1,55 @@
+# AACR GENIE BPC NSCLC -> matrix files for the simulation runner
+# Run from the repository root:
+#   python3 -m data_processing.aacr_genie_nsclc.run_pipeline data_processing/aacr_genie_nsclc/pipeline.yaml
+#
+# Per Tenet 3 every key is required. Per Tenet 6 every path inside the
+# repository must be git-ignored (the run raises otherwise): the raw CSVs and
+# the work tables are patient-level.
+
+# The eight GENIE BPC NSCLC v2.0 CSVs (patient_level_dataset.csv, ...)
+raw_data_directory: "private/aacr_genie_bpc/data_raw/nsclc"
+
+# Cleaned tables, PD-L1 features and the P_0 / T count tables of each matrix set
+work_directory: "private/aacr_genie_nsclc/work"
+
+# T_additive_complete_nsclc_<matrix set>.pkl (the stratification, or
+# <stratification>_wo_<exclusion name>), read by simulation/runner.py
+matrices_directory: "private/aacr_genie_nsclc/matrices"
+
+# Any of: targ_pdl1, pdl1_high, pdl1_pos, targ_pdl1_three_levels_age65
+stratifications: [targ_pdl1, pdl1_high, pdl1_pos, targ_pdl1_three_levels_age65]
+
+# Simulation step in days (the matrices are weekly)
+simulation_interval_days: 7
+
+# Cohort exclusions: patients left out of the cohort before any transition is
+# counted. Each is a name (used in file names) with a record_ids file (one GENIE
+# record ID per line; blank lines and lines starting with # are skipped) and the
+# stratifications fitted again without those patients, written as
+# T_additive_complete_nsclc_<stratification>_wo_<exclusion name>.pkl. The record
+# ID files are patient-level, so inside the repository they must be git-ignored.
+# Use {} for no exclusions.
+cohort_exclusions:
+  12_outliers:
+    record_ids: "private/aacr_genie_nsclc/cohort_exclusions/12_outliers.txt"
+    stratifications: [targ_pdl1_three_levels_age65]
+
+# Numerical parameters of the P_0 rescaling and the maximum-likelihood fit of T.
+# Write floats with a decimal point (1.0e-12): YAML reads 1e-12 as a string.
+fitting:
+  # Floor on transition-matrix entries before the matrix logarithm, which needs
+  # no exact zeros
+  matrix_logarithm_entry_floor: 1.0e-12
+  # Largest imaginary part of the matrix logarithm taken as numerical noise; a
+  # larger one raises (the matrix is not embeddable in continuous time)
+  matrix_logarithm_imaginary_tolerance: 1.0e-12
+  # Floor on probabilities inside the likelihood, which takes their logarithm
+  likelihood_probability_floor: 1.0e-10
+  # Iteration cap of the L-BFGS-B optimizer
+  maximum_likelihood_iterations: 2000
+  # The optimizer starts from normal noise of this scale, drawn with this seed
+  initial_guess_seed: 0
+  initial_guess_scale: 0.01
+  # Known issue: after the fit, a row of T whose sum exceeds this size is shifted
+  # to sum to zero
+  row_sum_correction_threshold: 0.01

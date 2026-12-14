@@ -180,6 +180,67 @@ later report has the result, also to be fixed; most `Unknown` patients were in f
 of them have a result the fit does not use. Entries of `P_0 + T` below zero are clipped. For example, `Chemo+VEGF` in
 `T-/PDL1-High` has zero weekly probability of `Death`.
 
+## Data Processing
+
+[`data_processing/aacr_genie_nsclc/`](data_processing/aacr_genie_nsclc/) is the code that
+fits the matrices from the GENIE BPC NSCLC v2.0 CSVs. **The data is not included**
+(Tenet 6): the registry files, every patient-level table derived from them, the split
+assignment and the record-ID lists stay with whoever has GENIE BPC access. Put the eight
+CSVs in `private/aacr_genie_bpc/data_raw/nsclc/` (`private/` is git-ignored) and run,
+from the repository root:
+
+```bash
+python3 -m data_processing.aacr_genie_nsclc.run_pipeline data_processing/aacr_genie_nsclc/pipeline.yaml
+```
+
+Every path and fitting parameter comes from
+[`pipeline.yaml`](data_processing/aacr_genie_nsclc/pipeline.yaml), and a path inside the
+repository that git does not ignore raises before anything is read.
+
+| Step | Module | Writes |
+|---|---|---|
+| 1. Clean the CSVs | `load_raw_tables.py` | cleaned patient, imaging, oncologist-assessment, regimen and pathology tables |
+| 2. PD-L1 per patient | `pdl1_categories.py` | a PD-L1 category per patient |
+| 3. Cohort, states, actions, transition pairs, count tables | `count_transitions.py` (+ `regimen_categories.py`, `cohort_exclusions.py`) | treated and untreated count tables per matrix set |
+| 4. Weekly `P_0` and additive `T` by maximum likelihood | `fit_additive_tuning_matrices.py` | `T_additive_complete_nsclc_<matrix set>.pkl` |
+
+A matrix set is a stratification, or a stratification refitted without a cohort
+exclusion's patients (`<stratification>_wo_<exclusion name>`). The one exclusion,
+`12_outliers`, reads a list of record IDs that is not distributed; set
+`cohort_exclusions: {}` in `pipeline.yaml` to run without it.
+
+**Known issues**, each to be fixed in its own change because each fix changes the
+matrices (marked "Known issue" in the code):
+
+1. *PD-L1 binary result.* The binary PD-L1 field is upper-cased to `YES`/`NO` but tested
+   for `'Yes'`, so all 182 patients whose PD-L1 comes from it are labelled `<1%`; at least
+   17 of them are positive.
+2. *A report without PD-L1 hides later results.* Per test slot, the first pathology report
+   whose PD-L1 field is not missing is used, and "no PD-L1 on this report" counts, so 123
+   tested patients land in `T-/PDL1-Unknown` (75 with a TPS).
+3. *First PD-L1 test.* The first recorded test is used, not the latest one before treatment.
+4. *Row correction after the fit.* `T[i] -= s/n` moves the effective matrix away from the
+   maximum-likelihood optimum, because the likelihood already row-normalizes `P_0 + T`.
+5. *Deaths outside treatment windows* are credited to the patient's last regimen and may
+   also count in `P_0`.
+6. *CPS labels* lack the `%` of the TPS labels, so the stratifications would raise on them;
+   no patient has a CPS without a TPS.
+7. *Regimens without an end date* contain every later event, and where windows overlap the
+   earliest-starting one wins, so an open window takes the events of regimens that start
+   after it (all 239 Investigational regimens have no end date).
+
+### Holdout validation
+
+[`holdout/`](data_processing/aacr_genie_nsclc/holdout/) holds the patient-level split for
+testing the matrices on patients they were not fitted on: a 20% lockbox, left out of all
+development work, and 5 patient folds over the other patients, dealt within strata of
+category × first-line action × overall-survival status. All of a patient's pairs, regimens
+and endpoints fall on one side of every split. `draw_splits` draws the assignment once and
+refuses to draw again; `run_holdout` loads it and raises if its SHA-256 differs from
+`assignment_sha256` in [`holdout.yaml`](data_processing/aacr_genie_nsclc/holdout/holdout.yaml),
+or if the split parameters or the cohort's patients changed. The assignment itself is
+patient-level and not distributed.
+
 ## Web app
 
 A client-side port of the simulator runs in the browser on the same matrices, with a
@@ -208,6 +269,7 @@ See [`docs/README.md`](docs/README.md).
 ├── simulation/           # YAML runner and simulation loop
 ├── sample_configs/       # sample run and alpha × cadence sweep
 ├── data/                 # aggregate NSCLC matrices and their SHA256SUMS
+├── data_processing/      # GENIE BPC NSCLC CSVs -> matrices, and the holdout split (code only)
 ├── docs/                 # web app
 ├── tests/                # smoke and regression tests
 ├── alpha_cadence_sweep.py
@@ -227,6 +289,9 @@ Code comments cite these as "Tenet N".
 4. **Explicit names.**
 5. **Data-independent core.** Generic code speaks of tuning, measurement and
    category rather than a particular domain.
+6. **No patient-level data in the repository.** Registry files and every
+   patient-level table derived from them stay in git-ignored folders; only
+   aggregate transition matrices are published.
 
 ## Known limitations
 

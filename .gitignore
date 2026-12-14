@@ -19,6 +19,11 @@ env/
 # Simulation and sweep outputs
 results/
 
+# Patient-level data of the data-processing pipeline (registry CSVs, work tables,
+# split assignment, record-ID lists): never committed (Tenet 6). The pipeline
+# refuses any path inside the repository that git does not ignore.
+private/
+
 # Output and data files (only the published matrices are tracked)
 *.pkl
 !data/T_additive_complete_nsclc_targ_pdl1.pkl
