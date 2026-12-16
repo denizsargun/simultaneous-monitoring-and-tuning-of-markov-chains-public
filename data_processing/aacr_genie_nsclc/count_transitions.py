@@ -41,7 +41,7 @@ from some live state; untreated pairs always raise.
 import logging
 import re
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -319,7 +319,7 @@ def consecutive_event_pairs(events: pd.DataFrame) -> pd.DataFrame:
     """Each record's consecutive events as (from_state, to_state) pairs.
 
     events has record_id, t_days, state and action columns; a pair carries the
-    action of its first event and the days between its two events.
+    action and the day of its first event and the days between its two events.
     """
     events = events.sort_values(["record_id", "t_days"])
     pair_rows: List[Dict] = []
@@ -335,6 +335,7 @@ def consecutive_event_pairs(events: pd.DataFrame) -> pd.DataFrame:
                     "from_state": states[event_index],
                     "to_state": states[event_index + 1],
                     "action": actions[event_index],
+                    "from_day": days[event_index],
                     "delta_days": days[event_index + 1] - days[event_index],
                 }
             )
@@ -907,8 +908,14 @@ class TransitionCounter:
     # 5. Count tables
     # ------------------------------------------------------------------
 
-    def write_count_tables(self) -> None:
-        """Write T_nsclc_3state_<matrix set>.parquet and P0_nsclc_3state_<matrix set>.parquet."""
+    def transition_pairs(self) -> Tuple[pd.DataFrame, pd.DataFrame]:
+        """(treated pairs, untreated pairs) of the counted cohort, with category.
+
+        A treated pair also carries regimen_start_day, the start of the
+        treatment window of its first event. The treated pairs are all of them:
+        the stratification's rule on unestimable actions is not applied here
+        (see estimable_treated_pairs).
+        """
         cohort = self.counted_cohort()
         cohort_record_ids = set(cohort["record_id"])
         category_by_record_id = cohort.set_index("record_id")["category"]
@@ -920,11 +927,21 @@ class TransitionCounter:
         events = events.sort_values(["record_id", "t_days"])
         windows = self.treatment_windows(cohort_record_ids)
 
-        treated_pairs = consecutive_event_pairs(self.treated_events(events, windows))
+        treated_events = self.treated_events(events, windows)
+        if treated_events.duplicated(subset=["record_id", "t_days"]).any():
+            raise ValueError("Two treated events of a patient fall on the same day")
+        treated_pairs = consecutive_event_pairs(treated_events)
         treated_pairs["category"] = treated_pairs["record_id"].map(
             category_by_record_id
         )
-        treated_pairs = estimable_treated_pairs(self.stratification, treated_pairs)
+        regimen_start_day_by_event = treated_events.set_index(["record_id", "t_days"])[
+            "start_day"
+        ]
+        treated_pairs["regimen_start_day"] = regimen_start_day_by_event.reindex(
+            pd.MultiIndex.from_arrays(
+                [treated_pairs["record_id"], treated_pairs["from_day"]]
+            )
+        ).to_numpy()
         untreated = self.untreated_events(events, windows).assign(
             action=UNTREATED_ACTION
         )
@@ -937,7 +954,12 @@ class TransitionCounter:
             f"({treated_pairs['action'].value_counts().to_dict()}), "
             f"{len(untreated_pairs):,} untreated"
         )
+        return treated_pairs, untreated_pairs
 
+    def write_count_tables(self) -> None:
+        """Write T_nsclc_3state_<matrix set>.parquet and P0_nsclc_3state_<matrix set>.parquet."""
+        treated_pairs, untreated_pairs = self.transition_pairs()
+        treated_pairs = estimable_treated_pairs(self.stratification, treated_pairs)
         for pairs, file_prefix in (
             (treated_pairs, "T_nsclc_3state"),
             (untreated_pairs, "P0_nsclc_3state"),

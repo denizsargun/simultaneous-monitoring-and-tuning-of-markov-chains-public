@@ -24,6 +24,7 @@ import sys
 
 from data_processing.aacr_genie_nsclc.holdout.run_holdout import (
     LOGGING_FORMAT,
+    SPLITS_SUBDIRECTORY_NAME,
     holdout_directories,
 )
 from data_processing.aacr_genie_nsclc.holdout.splits import (
@@ -47,11 +48,13 @@ def draw_splits(yaml_path: str) -> str:
     if unknown_keys:
         raise KeyError(f"Unknown holdout keys: {sorted(unknown_keys)}")
     split_parameters = _require(config, "splits")
-    raw_data_directory, work_directory, splits_directory = holdout_directories(config)
+    raw_data_directory, work_directory, validation_directory = holdout_directories(
+        config
+    )
     return draw_and_store_assignment(
         patient_attributes(raw_data_directory, work_directory),
         split_parameters,
-        splits_directory,
+        validation_directory / SPLITS_SUBDIRECTORY_NAME,
     )
 
 

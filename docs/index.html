@@ -123,7 +123,7 @@
 
   <div class="body">
     <aside class="config">
-      <div class="group">
+      <div class="group" data-tabs="Single Multi Cases">
         <h2>Data</h2>
         <div class="field"><label>Transition matrices</label>
           <select id="dataSel" disabled><option>T_additive_complete_nsclc_targ_pdl1 · real</option></select>
@@ -164,7 +164,24 @@
         <div class="case-list" id="caseList"></div>
       </div>
 
-      <div class="group">
+      <div class="group" data-tabs="Accuracy" hidden>
+        <h2>Held-out accuracy</h2>
+        <div class="field"><label>Validation file <span class="hint">· read in this browser only</span></label>
+          <input type="file" id="accFileInp" accept=".json,application/json" />
+          <p class="note" id="accFileNote">No file loaded. run_holdout builds it from the registry data; it is not distributed.</p></div>
+        <div class="row2">
+          <div class="field"><label>Tuning cadence</label><input type="number" id="accCadInp" min="1" step="1" value="1" /></div>
+          <div class="field"><label>Runs per case</label><input type="number" id="accRunsInp" min="10" max="5000" step="10" value="500" /></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Survival horizon (weeks)</label><input type="number" id="accHorizonInp" min="10" max="1000" value="260" /></div>
+          <div class="field"><label>Pseudo-count</label><input type="number" id="accPseudoInp" min="0" step="0.1" value="0.5" /></div>
+        </div>
+        <div class="field"><label class="check"><input type="checkbox" id="accDelayedEntry" checked /> Survival: patients enter at their first sequencing report</label></div>
+        <button class="btn primary" id="accRunBtn" disabled style="width:100%">▶ Run accuracy</button>
+      </div>
+
+      <div class="group" data-tabs="Single Multi Cases">
         <h2>Simulation</h2>
         <div class="row2">
           <div class="field"><label>Horizon (weeks)</label><input type="number" id="stepsInp" value="200" min="10" max="1000" /></div>
@@ -189,6 +206,7 @@
         <button class="tab active" id="tabSingle" role="tab" aria-selected="true">Single patient run</button>
         <button class="tab" id="tabMulti" role="tab" aria-selected="false">Multi-patient averages</button>
         <button class="tab" id="tabCases" role="tab" aria-selected="false">Cases compared</button>
+        <button class="tab" id="tabAccuracy" role="tab" aria-selected="false">Held-out accuracy</button>
       </div>
       <div id="viewSingle" role="tabpanel">
         <div class="subtabs" role="tablist">
@@ -243,6 +261,39 @@
           <div class="panel wide"><h3>Time-to-reach — overall survival<span class="curve-toggle" role="group" aria-label="Curve" data-host="c-case-os"><button class="subtab active" data-curve="km" aria-pressed="true">Kaplan–Meier</button><button class="subtab" data-curve="cdf" aria-pressed="false">CDF</button></span></h3><p class="sub" id="c-case-os-sub" data-cdf="Empirical CDF of weeks to Death for each case; P5, P50 and P95 marked under the axis." data-km="Kaplan–Meier curve for each case: the share of its patients still alive at each week. A patient alive at the horizon is censored there (tick at the end), so each curve is 1 − CDF; P5, P50 and P95 marked under the axis.">Kaplan–Meier curve for each case: the share of its patients still alive at each week. A patient alive at the horizon is censored there (tick at the end), so each curve is 1 − CDF; P5, P50 and P95 marked under the axis.</p><div class="legend" id="caseLegendOs"></div><div id="c-case-os"></div></div>
           <div class="panel wide"><h3>Time-to-reach — progression-free survival<span class="curve-toggle" role="group" aria-label="Curve" data-host="c-case-pfs"><button class="subtab active" data-curve="km" aria-pressed="true">Kaplan–Meier</button><button class="subtab" data-curve="cdf" aria-pressed="false">CDF</button></span></h3><p class="sub" id="c-case-pfs-sub" data-cdf="Empirical CDF of weeks to the first Progress after Disease Control or to Death, whichever comes first, for each case; P5, P50 and P95 marked under the axis." data-km="Kaplan–Meier curve for each case: the share of its patients still progression-free (no Progress after Disease Control, no Death) at each week. A patient with neither by the horizon is censored there (tick at the end), so each curve is 1 − CDF; P5, P50 and P95 marked under the axis.">Kaplan–Meier curve for each case: the share of its patients still progression-free (no Progress after Disease Control, no Death) at each week. A patient with neither by the horizon is censored there (tick at the end), so each curve is 1 − CDF; P5, P50 and P95 marked under the axis.</p><div class="legend" id="caseLegendPfs"></div><div id="c-case-pfs"></div></div>
         </section>
+      </div>
+      <div id="viewAccuracy" role="tabpanel" hidden>
+        <section class="panels">
+          <div class="panel wide">
+            <h3>Held-out accuracy</h3>
+            <p class="sub">Tests the fitted matrices on patients they were not fitted on. Open a validation file in the sidebar: <code>run_holdout</code> builds it from the registry data, with each patient fold's matrices refitted on its training patients and aggregates of its held-out patients, and the lockbox in neither. Your browser reads the file locally and sends it nowhere. Each held-out pair or patient keeps its recorded treatment, applied with the sidebar's α and the cadence; there is no measurement policy, so the simulated state is compared with the record at the record's own times. Every probability comes from Monte Carlo runs.</p>
+            <div class="banner" id="accErr" style="display:none"></div>
+            <p class="sub" id="accStatus">No validation file loaded.</p>
+          </div>
+        </section>
+        <div id="accResults" hidden>
+          <div class="subtabs" role="tablist" style="margin-top:14px">
+            <button class="subtab active" id="subAccuracyMain" role="tab" aria-selected="true">Transition pairs</button>
+            <button class="subtab" id="subAccuracyMore" role="tab" aria-selected="false">Overall survival</button>
+          </div>
+          <div id="paneAccuracyMain">
+            <section class="metrics" id="accPairTiles"></section>
+            <section class="panels">
+              <div class="panel wide"><h3>By fold</h3><p class="sub">Each fold's held-out pairs, scored with the matrices refitted without that fold. Log score: the mean log probability of the recorded next state (nats; higher is better), here also against the from-state and cell baselines. Brier: the mean squared error of the predicted distribution (lower is better). Top-1 accuracy: how often the most likely state was the recorded one.</p><div style="overflow-x:auto"><table class="cases" id="accFoldTable"></table></div><p class="note" id="accUnscoredPairs"></p></div>
+              <div class="panel wide"><h3>By cohort and action</h3><p class="sub">All folds, by the pair's cohort and recorded action.</p><div style="overflow-x:auto"><table class="cases" id="accCellTable"></table></div></div>
+              <div class="panel wide"><h3>By interval between the two records</h3><p class="sub">The simulator moves weekly; a pair less than half a week apart is scored over one week.</p><div style="overflow-x:auto"><table class="cases" id="accIntervalTable"></table></div></div>
+              <div class="panel wide"><h3>Calibration</h3><p class="sub">Observed vs expected next states (the sum of the predicted probabilities), by the pair's first state; O/E above 1 means the simulation under-predicts that state.</p><div style="overflow-x:auto"><table class="cases" id="accCalibrationTable"></table></div></div>
+            </section>
+          </div>
+          <div id="paneAccuracyMore" hidden>
+            <section class="metrics" id="accSurvivalTiles"></section>
+            <section class="panels">
+              <div class="panel wide"><h3>Overall survival by cohort and first-line action</h3><p class="sub">Held-out patients from the start of their first-line regimen, pooled over the folds, against the simulation of each fold's refitted matrices: each run starts in a state drawn from the group's states at the first-line start, keeps the first-line action for a duration drawn from the training patients' first-line regimens, then None. Expected deaths sum the simulated weekly hazard over the held-out patients at risk. RMST: restricted mean survival in weeks, up to the group's last week with a patient at risk (at most the horizon).</p><div style="overflow-x:auto"><table class="cases" id="accSurvivalTable"></table></div><p class="note" id="accUnscoredSurvival"></p></div>
+              <div class="panel wide"><h3>Held-out Kaplan–Meier vs simulation</h3><div class="field" style="max-width:460px"><select id="accGroupSel" aria-label="Cohort and first-line action"></select></div><div class="legend" id="accSurvivalLegend"></div><div id="c-acc-survival"></div></div>
+            </section>
+          </div>
+          <details class="note" style="margin-top:12px"><summary>How the validation file was built</summary><div id="accRules"></div></details>
+        </div>
       </div>
       <p class="footnote" id="foot">Real client-side simulation — the environment, belief filter, agent policies and metrics run in your browser on the fitted NSCLC matrices in <code>data/matrices.json</code>. By default the agent measures the state every step and knows the true cohort; ⚙ Settings changes that. See <code>docs/README.md</code>.</p>
       <footer style="margin:16px 0 8px;padding:12px 16px;font-size:12px;line-height:1.5;color:var(--text-2);border-top:1px solid var(--border);">
@@ -932,7 +983,7 @@ function draw({ R, single, cfg }) {
 }
 function showTab(name) {
   // name = "Single" | "Multi" | "Cases"
-  for (const tab of ["Single", "Multi", "Cases"]) {
+  for (const tab of ["Single", "Multi", "Cases", "Accuracy"]) {
     const on = tab === name;
     $("tab" + tab).classList.toggle("active", on); $("tab" + tab).setAttribute("aria-selected", on);
     $("view" + tab).hidden = !on;
@@ -940,7 +991,7 @@ function showTab(name) {
   // the sidebar follows the tab: patient and tuning policy for the sidebar run, the case builder for
   // Cases; the run button and the pills belong to the sidebar run
   document.querySelectorAll(".group[data-tabs]").forEach((group) => { group.hidden = !group.dataset.tabs.split(" ").includes(name); });
-  for (const id of ["runBtn", "cohortPill", "statusPill"]) $(id).hidden = name === "Cases";
+  for (const id of ["runBtn", "cohortPill", "statusPill"]) $(id).hidden = name === "Cases" || name === "Accuracy";
 }
 function showSubtab(view, pane) {
   // view = "Single" | "Multi"; pane = "Main" | "More" (additional metrics)
@@ -1093,6 +1144,372 @@ function rebuildModel(keepSelections) {
   if (keepSelections) keptIds.forEach((id, i) => { if ([...$(id).options].some((o) => o.value === kept[i])) $(id).value = kept[i]; });
 }
 
+/* ============================================================
+   Held-out accuracy: a validation file, read locally
+   ============================================================ */
+// run_holdout (data_processing/aacr_genie_nsclc/holdout) builds the file from the registry data: for
+// each patient fold, the matrices refitted on its training patients and aggregates of its held-out
+// patients. The page reads it with File.text(); it never leaves this browser. Each held-out pair or
+// patient keeps its recorded action, applied with the sidebar's α and this tab's cadence. There is no
+// measurement policy: the simulated state is compared with the record at the record's own times.
+const VALIDATION_FORMAT = "markov-chain-holdout-validation", VALIDATION_FORMAT_VERSION = 1;
+const INTERVAL_BINS = [[1, 1, "1 week"], [2, 4, "2–4 weeks"], [5, 12, "5–12 weeks"], [13, 52, "13–52 weeks"], [53, Infinity, "over 52 weeks"]];
+let VALIDATION = null, ACC_LAST = null, ACC_RUNNING = false;
+
+function requireFields(object, names, where) {
+  if (object === null || typeof object !== "object" || Array.isArray(object)) throw new Error(`${where} must be an object.`);
+  const missing = names.filter((name) => !(name in object));
+  if (missing.length) throw new Error(`${where} lacks ${missing.join(", ")}.`);
+}
+const isCount = (x) => Number.isInteger(x) && x >= 0;
+function validateValidationFile(v) {
+  requireFields(v, ["format", "format_version", "stratification", "split", "states", "death_index", "interval_days", "start_states", "rules", "folds"], "The file");
+  if (v.format !== VALIDATION_FORMAT) throw new Error(`This is not a validation file (format "${String(v.format)}").`);
+  if (v.format_version !== VALIDATION_FORMAT_VERSION) throw new Error(`The file has format version ${v.format_version}; this page reads version ${VALIDATION_FORMAT_VERSION}.`);
+  if (!Array.isArray(v.states) || v.states[v.death_index] !== "Death") throw new Error("The file's states must include the absorbing Death at death_index.");
+  if (!Array.isArray(v.start_states) || v.start_states.slice(0, -1).some((s) => !v.states.includes(s) || s === "Death")) throw new Error("The file's start states must be its live states, then unknown.");
+  if (!Array.isArray(v.folds) || !v.folds.length) throw new Error("The file has no folds.");
+  const S = v.states.length;
+  for (const f of v.folds) {
+    requireFields(f, ["fold", "training_patients", "held_out_patients", "matrices", "training_counts", "held_out_pairs", "overall_survival"], "A fold");
+    requireFields(f.matrices, ["states", "death_index", "cohort_order", "cohorts"], `Fold ${f.fold}'s matrices`);
+    if (JSON.stringify(f.matrices.states) !== JSON.stringify(v.states)) throw new Error(`Fold ${f.fold}: its matrices have other states than the file.`);
+    requireFields(f.training_counts, ["from_state", "cells"], `Fold ${f.fold}'s training counts`);
+    for (const row of f.held_out_pairs) {
+      const ok = Array.isArray(row) && row.length === 7 && typeof row[0] === "string" && typeof row[1] === "string" && isCount(row[2]) && row[2] < S && isCount(row[3]) && row[3] < S
+        && Number.isInteger(row[4]) && row[4] >= 1 && isCount(row[5]) && Number.isInteger(row[6]) && row[6] >= 1;
+      if (!ok) throw new Error(`Fold ${f.fold}: a held-out pair row is malformed.`);
+    }
+    for (const g of f.overall_survival) {
+      requireFields(g, ["category", "first_line_action", "life_table_from_first_line_start", "life_table_from_first_sequencing_report", "never_at_risk_from_first_line_start", "never_at_risk_from_first_sequencing_report", "start_states", "training_first_line_weeks", "training_first_line_open"], `Fold ${f.fold}: a survival group`);
+      for (const key of ["life_table_from_first_line_start", "life_table_from_first_sequencing_report"]) {
+        for (const row of g[key]) if (!(Array.isArray(row) && row.length === 4 && row.every(isCount))) throw new Error(`Fold ${f.fold}: a life-table row of ${g.category} · ${g.first_line_action} is malformed.`);
+      }
+    }
+  }
+  return v;
+}
+
+// ---------- simulation (the environment's kernel recursion, as runEpisode) ----------
+const alphaMeanAt = (shared, t) => (shared.alphaType === "decaying" ? shared.alphaMean * Math.exp(-shared.alphaDecay * t) : shared.alphaMean);
+// The weekly kernels K_0..K_H of one simulated patient of cohort c from the start of action ai (its
+// index in the tuning basis): K_0 = P_0 and K_{t+1} = (1 - α_t) K_t + α_t B_t, with α_t drawn as the
+// environment draws it and B_t the action's matrix on weeks t < duration with t % cadence == 0, else
+// P_0 (None). The kernels go into buffer, (H + 1) × S × S entries.
+function fillKernelPath(buffer, model, c, ai, shared, cadence, H, duration, rng) {
+  const S = model.n, SS = S * S, P0 = model.P0[c], B = model.basis[c][ai];
+  for (let a = 0; a < S; a++) for (let b = 0; b < S; b++) buffer[a * S + b] = P0[a][b];
+  for (let t = 0; t < H; t++) {
+    const alpha = Math.min(1, Math.max(0, expo(rng, alphaMeanAt(shared, t))));
+    const target = t < duration && t % cadence === 0 ? B : P0;
+    const o = t * SS, o1 = o + SS;
+    for (let a = 0; a < S; a++) for (let b = 0; b < S; b++) buffer[o1 + a * S + b] = (1 - alpha) * buffer[o + a * S + b] + alpha * target[a][b];
+  }
+}
+// The next state from row `state` of the kernel at offset, drawn in proportion to the row's entries.
+function nextState(K, offset, S, state, rng) {
+  const row = offset + state * S;
+  let total = 0;
+  for (let j = 0; j < S; j++) total += K[row + j];
+  let u = rng() * total;
+  for (let j = 0; j < S; j++) { u -= K[row + j]; if (u < 0) return j; }
+  return S - 1; // only when rounding leaves u at 0: the last state takes the remaining mass
+}
+const sumOf = (xs) => xs.reduce((a, x) => a + x, 0);
+// probabilities from counts with a pseudo-count added to every outcome (0: the raw frequencies)
+const smoothed = (counts, pseudo) => { const total = sumOf(counts) + pseudo * counts.length; return counts.map((x) => (x + pseudo) / total); };
+function drawIndex(rng, weights) { let u = rng() * sumOf(weights); for (let i = 0; i < weights.length; i++) { u -= weights[i]; if (u < 0) return i; } return weights.length - 1; }
+
+// ---------- held-out pairs ----------
+// One fold: for each (cohort, action), runs × one kernel path, and in each run every prediction key
+// (from state, week w of the regimen, k steps) follows one state path of k steps from week w. A pair
+// whose action has no fit for its cohort in this fold cannot be scored.
+async function predictFoldPairs(f, model, cfg, onCell) {
+  const S = model.n, cells = new Map();
+  for (const [category, action, from, to, k, w, count] of f.held_out_pairs) {
+    const cellId = JSON.stringify([category, action]);
+    if (!cells.has(cellId)) cells.set(cellId, { category, action, keys: new Map() });
+    const keys = cells.get(cellId).keys, keyId = `${from}|${w}|${k}`;
+    if (!keys.has(keyId)) keys.set(keyId, { from, w, k, observed: zeros(S), ends: zeros(S) });
+    keys.get(keyId).observed[to] += count;
+  }
+  const scored = [], unscored = [];
+  let cellIndex = 0;
+  for (const cell of cells.values()) {
+    cellIndex++;
+    const c = model.names.indexOf(cell.category), ai = model.basisLabels.indexOf(cell.action), keys = [...cell.keys.values()];
+    if (c < 0 || ai < 0 || !model.basis[c][ai]) { unscored.push({ category: cell.category, action: cell.action, pairs: sumOf(keys.map((key) => sumOf(key.observed))) }); continue; }
+    const H = Math.max(...keys.map((key) => key.w + key.k)), K = new Float64Array((H + 1) * S * S);
+    const rng = mulberry32((cfg.seed + 2654435761 * cellIndex + 40503 * (f.fold + 1)) >>> 0);
+    for (let r = 0; r < cfg.runs; r++) {
+      fillKernelPath(K, model, c, ai, cfg.shared, cfg.cadence, H, Infinity, rng);
+      for (const key of keys) {
+        let state = key.from;
+        for (let j = 1; j <= key.k && state !== model.death; j++) state = nextState(K, (key.w + j) * S * S, S, state, rng);
+        key.ends[state]++;
+      }
+    }
+    scored.push({ category: cell.category, action: cell.action, keys });
+    await onCell();
+  }
+  return { scored, unscored };
+}
+const newScore = (S) => ({ ll: 0, brier: 0, correct: 0, zeroProbability: 0, observed: zeros(S), expected: zeros(S) });
+const newTally = (S) => ({ pairs: 0, model: newScore(S), fromState: newScore(S), cell: newScore(S) });
+// adds the observed next states of one prediction key, predicted with probabilities p
+function addPrediction(score, p, observed) {
+  const top = p.indexOf(Math.max(...p)); // ties: the first state
+  for (let j = 0; j < p.length; j++) {
+    const n = observed[j];
+    score.observed[j] += n; score.expected[j] += sumOf(observed) * p[j];
+    if (!n) continue;
+    if (p[j] === 0) score.zeroProbability += n;
+    score.ll += n * Math.log(p[j]);
+    let brier = 0;
+    for (let s = 0; s < p.length; s++) brier += (p[s] - (s === j ? 1 : 0)) ** 2;
+    score.brier += n * brier;
+  }
+  score.correct += observed[top];
+}
+const intervalBinOf = (k) => INTERVAL_BINS.find(([low, high]) => k >= low && k <= high)[2];
+function tallyPairs(v, foldPredictions, cfg) {
+  const S = v.states.length, tallies = new Map(), unscored = [];
+  const tallyOf = (id) => { if (!tallies.has(id)) tallies.set(id, newTally(S)); return tallies.get(id); };
+  for (const { f, scored, unscored: foldUnscored } of foldPredictions) {
+    unscored.push(...foldUnscored.map((u) => ({ ...u, fold: f.fold })));
+    for (const cell of scored) {
+      const cellCounts = f.training_counts.cells[cell.category] && f.training_counts.cells[cell.category][cell.action];
+      if (!cellCounts) throw new Error(`Fold ${f.fold}: no training counts for ${cell.category} · ${cell.action}, which has a fit.`);
+      for (const key of cell.keys) {
+        const pModel = smoothed(key.ends, cfg.pseudo), pFromState = smoothed(f.training_counts.from_state[key.from], cfg.pseudo), pCell = smoothed(cellCounts[key.from], cfg.pseudo);
+        const n = sumOf(key.observed);
+        for (const id of ["all", `fold:${f.fold}`, `cell:${JSON.stringify([cell.category, cell.action])}`, `interval:${intervalBinOf(key.k)}`, `from:${key.from}`]) {
+          const tally = tallyOf(id);
+          tally.pairs += n;
+          addPrediction(tally.model, pModel, key.observed); addPrediction(tally.fromState, pFromState, key.observed); addPrediction(tally.cell, pCell, key.observed);
+        }
+      }
+    }
+  }
+  return { tallies, unscored };
+}
+
+// ---------- held-out overall survival ----------
+// At-risk counts n_t and deaths d_t for weeks t = 1..H from [week, entered, deaths, censored] rows: a
+// patient entering at week e and leaving at week x is at risk in weeks e+1..x.
+function lifeTableCounts(rows, H) {
+  const entered = zeros(H + 1), exits = zeros(H + 1), deaths = zeros(H + 1), atRisk = zeros(H + 1);
+  for (const [week, e, d, c] of rows) {
+    if (week > H) continue; // entries after the horizon never count; exits after it keep the patient at risk to H
+    entered[week] += e; exits[week] += d + c; deaths[week] += d;
+  }
+  let inRisk = 0;
+  for (let t = 1; t <= H; t++) { inRisk += entered[t - 1] - exits[t - 1]; atRisk[t] = inRisk; }
+  return { atRisk, deaths, patients: sumOf(rows.map((row) => row[1])) };
+}
+// Kaplan–Meier S(t), t = 0..H, from at-risk counts and deaths
+function kaplanMeier(atRisk, deaths, H) {
+  const S = new Array(H + 1).fill(1);
+  for (let t = 1; t <= H; t++) S[t] = S[t - 1] * (atRisk[t] > 0 ? 1 - deaths[t] / atRisk[t] : 1);
+  return S;
+}
+const restrictedMean = (S, tau) => sumOf(S.slice(0, tau)); // area under the weekly step curve over [0, tau]
+// The simulated survival of one held-out group: each run starts in a state drawn from the group's known
+// states at the first-line start (the training patients' if none is known), keeps the first-line action
+// for a number of weeks drawn from the training patients' first-line durations (an open regimen for the
+// whole horizon), then None. Returns alive[t] (runs alive at the end of week t, t = 0..H) or the reason
+// the group cannot be simulated.
+function simulateSurvival(v, model, g, cfg, H, rng) {
+  const c = model.names.indexOf(g.category), ai = model.basisLabels.indexOf(g.first_line_action);
+  if (c < 0 || ai < 0 || !model.basis[c][ai]) return { reason: `${g.first_line_action} has no fit for ${g.category} in this fold` };
+  const live = v.start_states.length - 1, startStatesFromTraining = !sumOf(g.start_states.held_out.slice(0, live));
+  const shares = (startStatesFromTraining ? g.start_states.training : g.start_states.held_out).slice(0, live);
+  if (!sumOf(shares)) return { reason: "no held-out or training patient has a known state at the first-line start" };
+  const startIndices = v.start_states.slice(0, live).map((name) => model.states.indexOf(name));
+  const durations = [...g.training_first_line_weeks, [Infinity, g.training_first_line_open]];
+  if (!sumOf(durations.map((d) => d[1]))) return { reason: "no training patient started this first-line action" };
+  const S = model.n, K = new Float64Array((H + 1) * S * S), deathsAt = zeros(H + 2);
+  for (let r = 0; r < cfg.runs; r++) {
+    const duration = durations[drawIndex(rng, durations.map((d) => d[1]))][0];
+    let state = startIndices[drawIndex(rng, shares)], deathWeek = H + 1;
+    fillKernelPath(K, model, c, ai, cfg.shared, cfg.cadence, H, duration, rng);
+    for (let t = 1; t <= H; t++) { state = nextState(K, t * S * S, S, state, rng); if (state === model.death) { deathWeek = t; break; } }
+    deathsAt[deathWeek]++;
+  }
+  const alive = zeros(H + 1);
+  let remaining = cfg.runs;
+  for (let t = 0; t <= H; t++) { remaining -= deathsAt[t]; alive[t] = remaining; }
+  return { alive, startStatesFromTraining };
+}
+function scoreSurvival(v, foldModels, cfg) {
+  const H = cfg.horizon, tableKey = cfg.delayedEntry ? "life_table_from_first_sequencing_report" : "life_table_from_first_line_start";
+  const pooled = new Map(), unscored = [];
+  let groupsWithTrainingStartStates = 0; // the rule of simulateSurvival, counted
+  for (const { f, model } of foldModels) {
+    for (const [i, g] of f.overall_survival.entries()) {
+      const rng = mulberry32((cfg.seed + 2246822519 * (i + 1) + 3266489917 * (f.fold + 1)) >>> 0);
+      const counts = lifeTableCounts(g[tableKey], H);
+      if (!counts.patients) continue;
+      const simulated = simulateSurvival(v, model, g, cfg, H, rng);
+      if (simulated.reason) { unscored.push({ fold: f.fold, category: g.category, action: g.first_line_action, patients: counts.patients, reason: simulated.reason }); continue; }
+      if (simulated.startStatesFromTraining) groupsWithTrainingStartStates++;
+      // the model's weekly hazard, with the pseudo-count on deaths and survivals; a week with no
+      // simulated survivor left (pseudo-count 0) has hazard 1: the simulation says all have died
+      let expected = 0;
+      for (let t = 1; t <= H; t++) {
+        const atRiskRuns = simulated.alive[t - 1] + 2 * cfg.pseudo;
+        expected += counts.atRisk[t] * (atRiskRuns > 0 ? (simulated.alive[t - 1] - simulated.alive[t] + cfg.pseudo) / atRiskRuns : 1);
+      }
+      const id = JSON.stringify([g.category, g.first_line_action]);
+      if (!pooled.has(id)) pooled.set(id, { category: g.category, action: g.first_line_action, patients: 0, observed: 0, expected: 0, atRisk: zeros(H + 1), deaths: zeros(H + 1), modelSurvivalWeighted: zeros(H + 1) });
+      const p = pooled.get(id);
+      p.patients += counts.patients; p.observed += sumOf(counts.deaths); p.expected += expected;
+      for (let t = 0; t <= H; t++) { p.atRisk[t] += counts.atRisk[t]; p.deaths[t] += counts.deaths[t]; p.modelSurvivalWeighted[t] += counts.patients * simulated.alive[t] / cfg.runs; }
+    }
+  }
+  const groups = [...pooled.values()].map((p) => {
+    const lastWeekAtRisk = p.atRisk.reduce((last, n, t) => (n > 0 ? t : last), 0), tau = Math.min(H, lastWeekAtRisk);
+    const observedSurvival = kaplanMeier(p.atRisk, p.deaths, H), modelSurvival = p.modelSurvivalWeighted.map((x) => x / p.patients);
+    return { ...p, tau, observedSurvival, modelSurvival, rmstObserved: restrictedMean(observedSurvival, tau), rmstModel: restrictedMean(modelSurvival, tau) };
+  }).sort((a, b) => b.patients - a.patients);
+  return { groups, unscored, groupsWithTrainingStartStates };
+}
+
+// ---------- the run ----------
+function readAccuracyConfig() {
+  const shared = checkAlpha(readShared()), settings = readSettings();
+  const integerIn = (id, low, high, name) => { const x = Number($(id).value); if (!Number.isInteger(x) || x < low || x > high) throw new Error(`${name} must be an integer from ${low} to ${high}, got "${$(id).value}".`); return x; };
+  const pseudo = settingNumber($("accPseudoInp"));
+  if (!(pseudo >= 0)) throw new Error(`The pseudo-count must be a number ≥ 0, got "${$("accPseudoInp").value}".`);
+  return {
+    shared, cadence: readCadence($("accCadInp")), runs: integerIn("accRunsInp", 10, 5000, "Runs per case"), horizon: integerIn("accHorizonInp", 10, 1000, "The survival horizon"),
+    pseudo, delayedEntry: $("accDelayedEntry").checked, seed: settings.fixedSeed ?? randomSeed(),
+  };
+}
+async function runAccuracy() {
+  if (ACC_RUNNING || !VALIDATION) return;
+  const err = $("accErr"); err.style.display = "none";
+  ACC_RUNNING = true;
+  const btn = $("accRunBtn"); btn.disabled = true; btn.textContent = "⏳ Running…";
+  try {
+    const v = VALIDATION, cfg = readAccuracyConfig(), started = performance.now();
+    const foldModels = v.folds.map((f) => ({ f, model: buildModel(f.matrices) }));
+    const totalCells = sumOf(v.folds.map((f) => new Set(f.held_out_pairs.map((row) => JSON.stringify([row[0], row[1]]))).size));
+    let doneCells = 0;
+    const foldPredictions = [];
+    for (const { f, model } of foldModels) {
+      const prediction = await predictFoldPairs(f, model, cfg, async () => {
+        doneCells++;
+        $("accStatus").textContent = `Simulating held-out pairs: fold ${f.fold}, cohort × action ${doneCells} of ${totalCells}…`;
+        await new Promise((res) => setTimeout(res));
+      });
+      foldPredictions.push({ f, ...prediction });
+    }
+    $("accStatus").textContent = "Simulating held-out survival…";
+    await new Promise((res) => setTimeout(res));
+    ACC_LAST = { v, cfg, pairs: tallyPairs(v, foldPredictions, cfg), survival: scoreSurvival(v, foldModels, cfg), ms: Math.round(performance.now() - started) };
+    $("accResults").hidden = false;
+    drawAccuracy();
+  } catch (e) {
+    err.style.display = "block"; err.textContent = "⚠ " + e.message;
+    $("accStatus").innerHTML = VALIDATION ? validationSummary(VALIDATION) : "No validation file loaded.";
+  } finally {
+    btn.textContent = "▶ Run accuracy"; btn.disabled = !VALIDATION;
+    ACC_RUNNING = false;
+  }
+}
+const validationSummary = (v) => `${v.folds.length} folds of ${esc(v.stratification)} · ${sumOf(v.folds.map((f) => f.held_out_patients))} held-out patients · ${sumOf(v.folds.map((f) => sumOf(f.held_out_pairs.map((row) => row[6]))))} held-out pairs · ${v.split.lockbox_patients_left_out} lockbox patients left out`;
+async function loadValidationFile(file) {
+  const err = $("accErr"); err.style.display = "none";
+  VALIDATION = null; ACC_LAST = null; $("accResults").hidden = true; $("accRunBtn").disabled = true;
+  try {
+    VALIDATION = validateValidationFile(JSON.parse(await file.text()));
+    $("accFileNote").textContent = `${file.name}: ${VALIDATION.folds.length} folds, read in this browser only.`;
+    $("accStatus").innerHTML = validationSummary(VALIDATION);
+    $("accRunBtn").disabled = false;
+  } catch (e) {
+    err.style.display = "block"; err.textContent = `⚠ ${file.name}: ${e.message}`;
+    $("accFileNote").textContent = "No file loaded.";
+    $("accStatus").textContent = "No validation file loaded.";
+  }
+}
+
+// ---------- drawing ----------
+const fmtScore = (x, digits = 3) => (x === -Infinity ? "−∞" : x.toFixed(digits));
+const fmtSigned = (x, digits = 3) => (Number.isFinite(x) ? `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(digits)}` : "—");
+const perPair = (score, pairs) => ({ logScore: score.ll / pairs, brier: score.brier / pairs, accuracy: score.correct / pairs });
+function pairRow(label, tally) {
+  const m = perPair(tally.model, tally.pairs), b0 = perPair(tally.fromState, tally.pairs), b1 = perPair(tally.cell, tally.pairs);
+  return `<tr><td>${label}</td><td>${tally.pairs}</td><td>${fmtScore(tally.model.ll, 1)}</td><td>${fmtScore(m.logScore)}</td><td>${fmtSigned(m.logScore - b0.logScore)}</td><td>${fmtSigned(m.logScore - b1.logScore)}</td><td>${m.brier.toFixed(3)}</td><td>${(100 * m.accuracy).toFixed(1)}%</td><td>${(100 * b0.accuracy).toFixed(1)}% · ${(100 * b1.accuracy).toFixed(1)}%</td></tr>`;
+}
+const PAIR_TABLE_HEAD = "<thead><tr><th></th><th>Pairs</th><th>Log-likelihood</th><th>Log score / pair</th><th>vs from-state</th><th>vs cell</th><th>Brier</th><th>Top-1 accuracy</th><th>Baselines' accuracy</th></tr></thead>";
+function drawAccuracy() {
+  const { v, cfg, pairs, survival, ms } = ACC_LAST, all = pairs.tallies.get("all");
+  const entry = cfg.delayedEntry ? "entry at the first sequencing report" : "entry at the first-line start";
+  $("accStatus").innerHTML = `${validationSummary(v)}<br>Run: α ${esc(cfg.shared.alphaType)} (mean ${cfg.shared.alphaMean}${cfg.shared.alphaType === "decaying" ? `, decay ${cfg.shared.alphaDecay}` : ""}) · cadence ${cfg.cadence} · ${cfg.runs} runs per case · pseudo-count ${cfg.pseudo} · ${entry} · survival horizon ${cfg.horizon} weeks · seed ${cfg.seed} · ${ms} ms`;
+  // transition pairs
+  if (!all) {
+    $("accPairTiles").innerHTML = "";
+    $("accFoldTable").innerHTML = $("accCellTable").innerHTML = $("accIntervalTable").innerHTML = $("accCalibrationTable").innerHTML = "";
+  } else {
+    const m = perPair(all.model, all.pairs), b0 = perPair(all.fromState, all.pairs), b1 = perPair(all.cell, all.pairs);
+    const unscoredPairs = sumOf(pairs.unscored.map((u) => u.pairs));
+    $("accPairTiles").innerHTML = [
+      { k: "Log score / pair", v: fmtScore(m.logScore), u: " nats", d: `from-state baseline ${fmtScore(b0.logScore)} · cell baseline ${fmtScore(b1.logScore)}` },
+      { k: "Brier score", v: m.brier.toFixed(3), u: "", d: `from-state baseline ${b0.brier.toFixed(3)} · cell baseline ${b1.brier.toFixed(3)}` },
+      { k: "Top-1 accuracy", v: (100 * m.accuracy).toFixed(1), u: "%", d: `${all.pairs} pairs scored${unscoredPairs ? `, ${unscoredPairs} unscored` : ""} · baselines ${(100 * b0.accuracy).toFixed(1)}% · ${(100 * b1.accuracy).toFixed(1)}%` },
+    ].map(tileHtml).join("");
+    $("accFoldTable").innerHTML = PAIR_TABLE_HEAD + "<tbody>" + v.folds.filter((f) => pairs.tallies.has(`fold:${f.fold}`)).map((f) => pairRow(`Fold ${esc(f.fold)}`, pairs.tallies.get(`fold:${f.fold}`))).join("") + pairRow("<b>All folds</b>", all) + "</tbody>";
+    const cellRows = [...pairs.tallies.entries()].filter(([id]) => id.startsWith("cell:")).map(([id, tally]) => [JSON.parse(id.slice(5)), tally]).sort((a, b) => b[1].pairs - a[1].pairs);
+    $("accCellTable").innerHTML = PAIR_TABLE_HEAD + "<tbody>" + cellRows.map(([[category, action], tally]) => pairRow(`${esc(category)} · ${esc(action)}`, tally)).join("") + "</tbody>";
+    $("accIntervalTable").innerHTML = PAIR_TABLE_HEAD + "<tbody>" + INTERVAL_BINS.filter(([, , label]) => pairs.tallies.has(`interval:${label}`)).map(([, , label]) => pairRow(label, pairs.tallies.get(`interval:${label}`))).join("") + "</tbody>";
+    const states = v.states, live = states.filter((_, s) => s !== v.death_index);
+    $("accCalibrationTable").innerHTML = `<thead><tr><th>From</th>${states.map((s) => `<th>${esc(s)}: observed · expected · O/E</th>`).join("")}</tr></thead><tbody>` + live.map((name) => {
+      const tally = pairs.tallies.get(`from:${states.indexOf(name)}`);
+      if (!tally) return "";
+      return `<tr><td>${esc(name)}</td>${states.map((_, j) => `<td>${tally.model.observed[j]} · ${tally.model.expected[j].toFixed(1)} · ${tally.model.expected[j] > 0 ? (tally.model.observed[j] / tally.model.expected[j]).toFixed(2) : "—"}</td>`).join("")}</tr>`;
+    }).join("") + "</tbody>";
+    $("accUnscoredPairs").textContent = pairs.unscored.length ? `Not scored: ${pairs.unscored.map((u) => `${u.pairs} pairs of ${u.category} · ${u.action} in fold ${u.fold} (no fit)`).join("; ")}.` : "";
+  }
+  // overall survival
+  const groups = survival.groups, observed = sumOf(groups.map((g) => g.observed)), expected = sumOf(groups.map((g) => g.expected)), patients = sumOf(groups.map((g) => g.patients));
+  const meanAbsoluteDelta = patients ? sumOf(groups.map((g) => g.patients * Math.abs(g.rmstModel - g.rmstObserved))) / patients : NaN;
+  $("accSurvivalTiles").innerHTML = [
+    { k: "Observed / expected deaths", v: expected > 0 ? (observed / expected).toFixed(2) : "—", u: "", d: `${observed} deaths observed, ${expected.toFixed(1)} expected` },
+    { k: "Restricted mean survival", v: Number.isFinite(meanAbsoluteDelta) ? meanAbsoluteDelta.toFixed(1) : "—", u: " wk", d: "patient-weighted mean |simulated − held-out| per group" },
+    { k: "Held-out patients", v: String(patients), u: "", d: `in ${groups.length} cohort × first-line action groups${survival.unscored.length ? `, ${sumOf(survival.unscored.map((u) => u.patients))} not scored` : ""}` },
+  ].map(tileHtml).join("");
+  $("accSurvivalTable").innerHTML = "<thead><tr><th>Cohort · first-line action</th><th>Patients</th><th>Deaths</th><th>Expected</th><th>O/E</th><th>Up to week</th><th>RMST held-out</th><th>RMST simulated</th><th>Difference</th></tr></thead><tbody>"
+    + groups.map((g) => `<tr><td>${esc(g.category)} · ${esc(g.action)}</td><td>${g.patients}</td><td>${g.observed}</td><td>${g.expected.toFixed(1)}</td><td>${g.expected > 0 ? (g.observed / g.expected).toFixed(2) : "—"}</td><td>${g.tau}</td><td>${g.rmstObserved.toFixed(1)}</td><td>${g.rmstModel.toFixed(1)}</td><td>${fmtSigned(g.rmstModel - g.rmstObserved, 1)}</td></tr>`).join("") + "</tbody>";
+  $("accUnscoredSurvival").textContent = [
+    survival.groupsWithTrainingStartStates ? `${survival.groupsWithTrainingStartStates} fold groups drew their start states from the training patients, since none of their held-out patients had a known state at the first-line start.` : "",
+    survival.unscored.length ? `Not scored: ${survival.unscored.map((u) => `${u.patients} patients of ${u.category} · ${u.action} in fold ${u.fold} (${u.reason})`).join("; ")}.` : "",
+  ].filter(Boolean).join(" ");
+  const groupSel = $("accGroupSel"), previous = groupSel.value;
+  groupSel.innerHTML = groups.map((g, i) => `<option value="${i}">${esc(g.category)} · ${esc(g.action)} (${g.patients} patients)</option>`).join("");
+  if (previous && Number(previous) < groups.length) groupSel.value = previous;
+  drawSurvivalComparison();
+  $("accRules").innerHTML = `<ul>${Object.entries(v.rules).map(([name, rule]) => `<li><b>${esc(name)}</b>: ${esc(typeof rule === "object" ? Object.entries(rule).map(([k, text]) => `${k}: ${text}`).join("; ") : String(rule))}</li>`).join("")}<li><b>baselines</b>: from-state frequencies of all training pairs, and training frequencies of the pair's cohort × action, both at the observation interval and with the pseudo-count added</li></ul>`;
+}
+function drawSurvivalComparison() {
+  const host = $("c-acc-survival");
+  if (!ACC_LAST || !ACC_LAST.survival.groups.length) { host.innerHTML = ""; $("accSurvivalLegend").innerHTML = ""; return; }
+  const g = ACC_LAST.survival.groups[Number($("accGroupSel").value) || 0], tau = Math.max(1, g.tau);
+  const curves = [{ name: "Held-out Kaplan–Meier", color: cssVar("--c1"), S: g.observedSurvival }, { name: "Simulated", color: cssVar("--c2"), S: g.modelSurvival }];
+  $("accSurvivalLegend").innerHTML = legendHtml(curves.map((curve) => curve.name), curves.map((curve) => curve.color));
+  const w = 720, h = 220, ml = 34, mr = 14, mt = 10, mb = 26, pw = w - ml - mr, ph = h - mt - mb;
+  const xo = (t) => ml + (t / tau) * pw, yo = (s) => mt + (1 - s) * ph;
+  const svg = makeSvg(host, w, h);
+  [0, 0.5, 1].forEach((s) => { el("line", { class: "gridline", x1: ml, y1: yo(s), x2: ml + pw, y2: yo(s) }, svg); const tick = el("g", { class: "tick" }, svg); el("text", { x: ml - 6, y: yo(s) + 3, "text-anchor": "end" }, tick).textContent = s.toFixed(1); });
+  [0, 0.25, 0.5, 0.75, 1].map((q) => Math.round(q * tau)).forEach((t) => { el("line", { class: "gridline", x1: xo(t), y1: mt, x2: xo(t), y2: mt + ph }, svg); const tick = el("g", { class: "tick" }, svg); el("text", { x: xo(t), y: h - 8, "text-anchor": "middle" }, tick).textContent = t; });
+  el("line", { class: "axisline", x1: ml, y1: mt + ph, x2: ml + pw, y2: mt + ph }, svg);
+  for (const curve of curves) {
+    let path = `M${xo(0)},${yo(curve.S[0])}`;
+    for (let t = 1; t <= tau; t++) path += `L${xo(t)},${yo(curve.S[t - 1])}L${xo(t)},${yo(curve.S[t])}`;
+    el("path", { d: path, fill: "none", stroke: curve.color, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+  }
+}
+
 function attachListeners() {
   const rerun = () => run();
   ["cohortSel", "initSel", "stepsInp", "runsInp", "selSel", "drugSel", "cadInp", "alphaTypeSel", "alphaMeanInp", "alphaDecayInp"].forEach((id) => $(id).addEventListener("change", rerun));
@@ -1105,10 +1522,14 @@ function attachListeners() {
   $("settingsClose").addEventListener("click", () => $("settingsDlg").close());
   $("settingsDlg").addEventListener("click", (e) => { if (e.target === $("settingsDlg")) $("settingsDlg").close(); }); // a click on the backdrop
   $("entRange").addEventListener("input", syncSettingsForm);
-  for (const view of ["Single", "Multi"]) for (const pane of ["Main", "More"]) $(`sub${view}${pane}`).addEventListener("click", () => showSubtab(view, pane));
+  for (const view of ["Single", "Multi", "Accuracy"]) for (const pane of ["Main", "More"]) $(`sub${view}${pane}`).addEventListener("click", () => showSubtab(view, pane));
   $("tabSingle").addEventListener("click", () => showTab("Single"));
   $("tabMulti").addEventListener("click", () => showTab("Multi"));
   $("tabCases").addEventListener("click", () => showTab("Cases"));
+  $("tabAccuracy").addEventListener("click", () => showTab("Accuracy"));
+  $("accFileInp").addEventListener("change", (e) => { const file = e.target.files[0]; if (file) loadValidationFile(file); });
+  $("accRunBtn").addEventListener("click", runAccuracy);
+  $("accGroupSel").addEventListener("change", drawSurvivalComparison);
   document.querySelectorAll(".curve-toggle").forEach((group) => group.addEventListener("click", (e) => { const kind = e.target.dataset.curve; if (kind !== undefined) setCurveKind(group.dataset.host, kind); }));
   $("caseSelSel").addEventListener("change", () => { $("caseDrugWrap").style.display = $("caseSelSel").value === "given_constant" ? "" : "none"; });
   $("caseAddBtn").addEventListener("click", addCase);
@@ -1116,7 +1537,7 @@ function attachListeners() {
   $("caseList").addEventListener("click", (e) => { const i = e.target.dataset.i; if (i !== undefined) { CASES.splice(Number(i), 1); if (!CASES.length) { CASES_LAST = null; $("caseResults").hidden = true; } renderCaseList(); } });
   document.querySelector("aside.config").addEventListener("change", refreshCaseStatus); // shared settings changed: the shown cases may be stale
   $("resetBtn").addEventListener("click", () => location.reload());
-  $("themeBtn").addEventListener("click", () => { const r = document.documentElement; r.setAttribute("data-theme", r.getAttribute("data-theme") === "dark" ? "light" : "dark"); if (LAST && LAST.model === MODEL) draw(LAST); else run(); if (CASES_LAST) drawCases(); });
+  $("themeBtn").addEventListener("click", () => { const r = document.documentElement; r.setAttribute("data-theme", r.getAttribute("data-theme") === "dark" ? "light" : "dark"); if (LAST && LAST.model === MODEL) draw(LAST); else run(); if (CASES_LAST) drawCases(); if (ACC_LAST) drawAccuracy(); });
 }
 
 // ---------- boot ----------

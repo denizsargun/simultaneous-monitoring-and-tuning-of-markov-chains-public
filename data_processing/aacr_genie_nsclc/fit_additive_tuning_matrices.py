@@ -274,7 +274,27 @@ def fit_matrices(
     simulation_interval_days: int,
     fitting_parameters: FittingParameters,
 ) -> List[Dict]:
-    """Every entry of one matrix set of a stratification (see the module docstring)."""
+    """Every entry of one matrix set, from its count tables in the work directory."""
+    return fit_matrices_from_count_tables(
+        pd.read_parquet(work_directory / f"P0_nsclc_3state_{matrix_set_name}.parquet"),
+        pd.read_parquet(work_directory / f"T_nsclc_3state_{matrix_set_name}.parquet"),
+        stratification,
+        matrix_set_name,
+        simulation_interval_days,
+        fitting_parameters,
+    )
+
+
+def fit_matrices_from_count_tables(
+    untreated_cells: pd.DataFrame,
+    treated_cells: pd.DataFrame,
+    stratification: str,
+    matrix_set_name: str,
+    simulation_interval_days: int,
+    fitting_parameters: FittingParameters,
+) -> List[Dict]:
+    """Every entry of one matrix set of a stratification (see the module docstring),
+    from its untreated and treated count tables (count_transitions.count_table)."""
     if stratification not in STRATIFICATIONS:
         raise ValueError(
             f"Unknown stratification {stratification!r}; expected one of "
@@ -282,12 +302,6 @@ def fit_matrices(
         )
     stratification_specification = STRATIFICATIONS[stratification]
     categories = stratification_specification["categories"]
-    untreated_cells = pd.read_parquet(
-        work_directory / f"P0_nsclc_3state_{matrix_set_name}.parquet"
-    )
-    treated_cells = pd.read_parquet(
-        work_directory / f"T_nsclc_3state_{matrix_set_name}.parquet"
-    )
     categories_without_cells = [
         category
         for category in categories

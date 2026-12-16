@@ -94,6 +94,26 @@ docs/
    within the horizon is listed under the chart as not reached, and as "≥ horizon" in the
    tiles and the table.
    Everything is inline SVG.
+5. **Held-out accuracy.** The fourth tab tests the matrices on patients they were not
+   fitted on. It needs a validation file, which `run_holdout`
+   (`data_processing/aacr_genie_nsclc/holdout/`) builds from the registry data: for each
+   patient fold, the matrices refitted on its training patients and aggregates of its
+   held-out patients, with no record IDs and the lockbox in neither. The file is not
+   distributed; the page reads it with the file picker and sends it nowhere. Each held-out
+   transition pair keeps its recorded action and is simulated from its first state, at its
+   week of the regimen, for its interval (at least one week), with the sidebar's α and the
+   tab's cadence; there is no measurement policy. The tab reports the log-likelihood, the
+   log score per pair, the Brier score, the top-1 accuracy and observed/expected next states,
+   against two baselines from the training patients (from-state frequencies, and the
+   frequencies of the pair's cohort and action), by fold, cohort × action and interval.
+   Its *Overall survival* sub-tab compares, per cohort × first-line action, the held-out
+   Kaplan–Meier curve from the first-line start (entry at the first sequencing report, or
+   at the start) with the simulation: each run starts in a state drawn from the group's
+   states at the first-line start (the training patients' when none of its held-out
+   patients has a known one, which the tab counts), keeps the first-line action for a
+   duration drawn from the training patients' first-line regimens, then None. It reports
+   observed/expected deaths and restricted mean survival. Every probability comes from
+   Monte Carlo runs, with a pseudo-count added to every count.
 
 ### Faithful port map
 

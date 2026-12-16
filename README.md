@@ -241,10 +241,19 @@ refuses to draw again; `run_holdout` loads it and raises if its SHA-256 differs 
 or if the split parameters or the cohort's patients changed. The assignment itself is
 patient-level and not distributed.
 
+`run_holdout` then refits the matrices on each patient fold's training patients and writes
+the validation file `private/aacr_genie_nsclc/holdout/validation_targ_pdl1_patient_fold_seed_0.json`
+(`validation_file` in `holdout.yaml`): the refitted matrices and aggregates of the held-out
+patients, with no record IDs. Open it in the web app's *Held-out accuracy* tab, which reads it
+in the browser and sends it nowhere; it is derived from patient-level data, so keep it
+private (Tenet 6).
+
 ## Web app
 
 A client-side port of the simulator runs in the browser on the same matrices, with a
-selector for the six data sets and a tab that compares (cohort, tuning policy, initial state) cases.
+selector for the six data sets, a tab that compares (cohort, tuning policy, initial state) cases,
+and a *Held-out accuracy* tab that tests the matrices on held-out patients from a validation
+file you build yourself (see Holdout validation; it is not distributed).
 It runs entirely in the visitor's browser; GitHub
 Pages only serves the files. By default it measures the state every step and its agent
 knows the true cohort, so it shows the effect of the tuning policy alone. ⚙ Settings adds

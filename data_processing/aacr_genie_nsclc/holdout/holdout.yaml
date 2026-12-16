@@ -32,3 +32,17 @@ splits:
     number_of_folds: 5
     # One fold assignment per seed
     seeds: [0]
+
+# The file the dashboard's accuracy tab loads, written to the validation
+# directory: for each patient fold, the matrices refitted on its training
+# patients and aggregates of its held-out patients (no record IDs; it stays
+# git-ignored, Tenet 6)
+validation_file:
+  # The stratification refitted on each fold's training patients
+  stratification: targ_pdl1
+  # The drawn fold assignment whose folds are held out in turn
+  patient_fold_seed: 0
+  # A patient's state at the first-line start is that of their last assessment
+  # at most this many days before it (on the day included), else unknown
+  start_state_lookback_days: 90
+  file_name: "validation_targ_pdl1_patient_fold_seed_0.json"
